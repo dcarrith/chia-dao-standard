@@ -1,0 +1,134 @@
+// p2_dao_vault.rue
+// ===========================================================================
+// Custody puzzle for every DAO asset. Use it bare for XCH, or as the inner
+// puzzle of a CAT2 coin, an NFT ownership layer, a DID, etc. All copies share
+// one inner puzzle hash:
+//     VAULT_PH = curry(p2_dao_vault, MOD_HASH, TREASURY_ID)
+// Deposits are plain payments to VAULT_PH (hint: TREASURY_ID), which never
+// contend with the treasury singleton.
+//
+// Migrated from puzzles/opus/p2_dao_vault.clsp.
+// Curried:  MOD_HASH  TREASURY_ID
+// Solution: (action args)
+//   action 1 (treasury): (treasury_inner_ph delegated_puzzle delegated_solution)
+//   action 2 (absorb):   (my_puzzle_hash my_amount ((sibling_parent sibling_amount) ...))
+//   action 3 (absorbed): (my_puzzle_hash)
+// ===========================================================================
+
+import dao_lib::*;
+
+inline const ACTION_TREASURY: Int = 1;
+inline const ACTION_ABSORB: Int = 2;
+inline const ACTION_ABSORBED: Int = 3;
+inline const ABSORB_MSG: Bytes32 = sha256("chia-dao-v1-vault-absorb");
+
+export struct TreasurySpendArgs {
+    treasury_inner_ph: Bytes32,
+    delegated_puzzle: fn(...solution: Any) -> List<Condition>,
+    delegated_solution: Any,
+}
+
+export struct SiblingVaultCoin {
+    parent_id: Bytes32,
+    amount: Int,
+}
+
+export struct AbsorbArgs {
+    my_puzzle_hash: Bytes32,
+    my_amount: Int,
+    siblings: List<SiblingVaultCoin>,
+}
+
+export struct AbsorbedArgs {
+    my_puzzle_hash: Bytes32,
+}
+
+struct AbsorbResult {
+    total: Int,
+    sends: List<Condition>,
+}
+
+fn absorb_messages(
+    my_puzzle_hash: Bytes32,
+    siblings: List<SiblingVaultCoin>,
+    total: Int,
+    conds: List<Condition>,
+) -> AbsorbResult {
+    if siblings is nil {
+        return AbsorbResult { total, sends: conds };
+    }
+
+    let sib = siblings.first;
+    let sib_coin_id = coinid(sib.parent_id, my_puzzle_hash, sib.amount);
+    let msg = SendMessage {
+        mode: MSG_PUZZLE_TO_COIN,
+        message: ABSORB_MSG,
+        receiver: [sib_coin_id],
+    };
+
+    absorb_messages(my_puzzle_hash, siblings.rest, total + sib.amount, [msg, ...conds])
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    treasury_id: Bytes32,
+    action: Int,
+    args: Any,
+) -> List<Condition> {
+    if action == ACTION_TREASURY {
+        let t_args = unchecked_cast::<TreasurySpendArgs>(args);
+        let delegated_conds = t_args.delegated_puzzle(...t_args.delegated_solution);
+        return [
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_PUZZLE,
+                message: tree_hash(t_args.delegated_puzzle),
+                sender: [singleton_puzzle_hash(treasury_id, t_args.treasury_inner_ph)],
+            },
+            ...delegated_conds,
+        ];
+    }
+
+    if action == ACTION_ABSORB {
+        let a_args = unchecked_cast::<AbsorbArgs>(args);
+        if a_args.siblings is nil {
+            raise "vault: nothing to absorb";
+        }
+        let res = absorb_messages(a_args.my_puzzle_hash, a_args.siblings, a_args.my_amount, nil);
+        let my_inner_ph = curry_tree_hash(
+            mod_hash,
+            [tree_hash_atom(mod_hash), tree_hash_atom(treasury_id)],
+        );
+        return [
+            AssertMyPuzzleHash { puzzle_hash: a_args.my_puzzle_hash },
+            AssertMyAmount { amount: a_args.my_amount },
+            CreateCoin {
+                puzzle_hash: my_inner_ph,
+                amount: res.total,
+                memos: Memos { value: [treasury_id] },
+            },
+            ...res.sends,
+        ];
+    }
+
+    if action == ACTION_ABSORBED {
+        let b_args = unchecked_cast::<AbsorbedArgs>(args);
+        return [
+            AssertMyPuzzleHash { puzzle_hash: b_args.my_puzzle_hash },
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: ABSORB_MSG,
+                sender: [b_args.my_puzzle_hash],
+            },
+        ];
+    }
+
+    raise "vault: unknown action";
+}
+
+test fn test_vault_absorbed() {
+    let mod_hash = sha256("p2_dao_vault");
+    let treasury_id = sha256("treasury_id");
+    let vault_ph = sha256("vault_ph");
+    let conds = main(mod_hash, treasury_id, 3, AbsorbedArgs { my_puzzle_hash: vault_ph });
+    assert !(conds is nil);
+}

@@ -1,0 +1,154 @@
+; dao_allowance.clsp
+; ===========================================================================
+; Council allowance module: a treasury module (singleton_top_layer_v1_1 *inner* puzzle)
+; that lets an M-of-N council (dao_council.clsp: BLS / secp256r1 / passkey / secp256k1 /
+; nested-singleton members) pay out DAO assets up to hard per-asset caps per epoch, with no
+; governance vote. The DAO lists this singleton in the treasury's MODULES with the vault
+; permission only; it can never mint, melt or migrate anything.
+;
+; Assets (each with its own cap in ALLOWANCES, keyed by the "allowance key"):
+;   ()                            XCH. key (). Vault coin: VAULT_PH.
+;   tail_hash (32 bytes)          a CAT. key tail_hash. Vault coin: CAT(tail_hash, VAULT_PH).
+;   ("nft" launcher_id metadata_hash metadata_updater_ph owner transfer_program_hash)
+;                                 an NFT1 held by the vault. key "nft", counted as 1 per
+;                                 transfer. Vault coin: the full NFT puzzle hash, rebuilt
+;                                 on-chain: singleton(launcher_id, nft_state_layer(
+;                                 metadata_hash, updater, nft_ownership_layer(owner,
+;                                 transfer_program_hash, VAULT_PH))). The payment list must be
+;                                 exactly one (recipient_ph 1 memos); the NFT keeps its owner
+;                                 DID and moves to the recipient's inner puzzle.
+;
+; Flow for one payout:
+;   council  --SEND_MESSAGE 0x12 sha256("chia-dao-v1-payout" tree(asset payments))--> this
+;   this     --SEND_MESSAGE 0x12 module_message(((1 vault_coin_ph payout_ph)))-------> treasury
+;   treasury --SEND_MESSAGE 0x12 payout_ph---------------------------------------> vault coin
+; payout_ph = dao_vault_payout(VAULT_PH, payments): pays exactly `payments` and returns all
+; change to the vault. Epoch accounting lives in this module's curried state, and CHIP-14
+; absolute timelocks keep the epoch window honest. A compromised council can lose at most one
+; allowance per asset per epoch before the DAO rotates it with a proposal.
+;
+; Curried:
+;   MOD_HASH     - tree hash of this uncurried module
+;   CONFIG       - (TREASURY_ID COUNCIL_ID PAYOUT_MOD_HASH VAULT_PH EPOCH_SECONDS ALLOWANCES)
+;                  ALLOWANCES = ((key cap) ...)
+;   EPOCH_START  - absolute timestamp (seconds) at which the current epoch began
+;   EPOCH_SPENT  - list aligned with ALLOWANCES: amount paid per key this epoch (() = all 0)
+;
+; Solution: (council_inner_ph treasury_inner_ph asset payments new_epoch_start)
+;   payments = ((puzzle_hash amount memos) ...); new_epoch_start = () for the same epoch
+; ===========================================================================
+(mod (MOD_HASH CONFIG EPOCH_START EPOCH_SPENT council_inner_ph treasury_inner_ph asset payments new_epoch_start)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  ; NFT1 layers (verified against chia_puzzles src/programs.rs)
+  (defconstant NFT_STATE_LAYER_MOD_HASH 0xa04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2)
+  (defconstant NFT_OWNERSHIP_LAYER_MOD_HASH 0xc5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726)
+  (defconst NFT_STATE_LAYER_MOD_HASH_HASH (sha256 1 NFT_STATE_LAYER_MOD_HASH))
+  (defconst NFT_OWNERSHIP_LAYER_MOD_HASH_HASH (sha256 1 NFT_OWNERSHIP_LAYER_MOD_HASH))
+  (defconstant REQ_VAULT 1)
+  (defconstant ROLL_SLACK_SECONDS 600)   ; a new epoch may start at most 10 minutes before the roll
+
+  (defun self_inner_ph (MOD_HASH CONFIG epoch_start epoch_spent)
+    (curry_hashes MOD_HASH
+      (list (sha256 1 MOD_HASH) (sha256tree CONFIG) (sha256 1 epoch_start) (sha256tree epoch_spent)))
+  )
+
+  (defun nft_puzzle_hash (launcher_id metadata_hash updater_ph owner transfer_program_hash inner_ph)
+    (singleton_puzzle_hash launcher_id
+      (curry_hashes NFT_STATE_LAYER_MOD_HASH
+        (list NFT_STATE_LAYER_MOD_HASH_HASH
+              metadata_hash
+              (sha256 1 updater_ph)
+              (curry_hashes NFT_OWNERSHIP_LAYER_MOD_HASH
+                (list NFT_OWNERSHIP_LAYER_MOD_HASH_HASH (sha256 1 owner) transfer_program_hash inner_ph)))))
+  )
+
+  ; Sum payment amounts. Each must be strictly positive and target a 32-byte puzzle hash.
+  (defun sum_payments (payments)
+    (if payments
+        (assign (ph amount) (f payments)
+          (if (all (= (strlen ph) 32) (> amount 0))
+              (+ amount (sum_payments (r payments)))
+              (x "allowance: bad payment")))
+        0)
+  )
+
+  ; (key total vault_coin_ph) for ASSET and PAYMENTS.
+  (defun classify (VAULT_PH asset payments)
+    (if (l asset)
+        (assign
+          (tag launcher_id metadata_hash updater_ph owner transfer_program_hash) asset
+          (if (all (= tag "nft") (= (strlen launcher_id) 32) (= (strlen metadata_hash) 32)
+                   (= (strlen updater_ph) 32) (any (not owner) (= (strlen owner) 32))
+                   (= (strlen transfer_program_hash) 32)
+                   payments (not (r payments)) (= (sum_payments payments) 1))
+              (list "nft" 1 (nft_puzzle_hash launcher_id metadata_hash updater_ph owner transfer_program_hash VAULT_PH))
+              (x "allowance: bad nft transfer")))
+        (if asset
+            (if (= (strlen asset) 32)
+                (list asset (sum_payments payments) (cat_puzzle_hash asset VAULT_PH))
+                (x "allowance: bad asset"))
+            (list () (sum_payments payments) VAULT_PH)))
+  )
+
+  ; Walk ALLOWANCES and the aligned SPENT list, adding TOTAL to KEY's entry. On an epoch roll
+  ; (RESET) every entry restarts from 0. Raises if the entry would exceed its cap, or if KEY
+  ; has no allowance at all.
+  (defun update_spent (allowances spent key total reset found)
+    (if allowances
+        (assign
+          (entry_key cap) (f allowances)
+          base (if reset 0 (if spent (f spent) 0))
+          match (= entry_key key)
+          new (if match (+ base total) base)
+          (if (if match (> new cap) ())
+              (x "allowance: allowance exceeded")
+              (c new (update_spent (r allowances) (if spent (r spent) ()) key total reset (if match 1 found)))))
+        (if found () (x "allowance: asset has no allowance")))
+  )
+
+  (assign
+    (TREASURY_ID COUNCIL_ID PAYOUT_MOD_HASH VAULT_PH EPOCH_SECONDS ALLOWANCES) CONFIG
+    (key total vault_coin_ph) (classify VAULT_PH asset payments)
+    new_spent (update_spent ALLOWANCES EPOCH_SPENT key total new_epoch_start ())
+    epoch_end (+ EPOCH_START EPOCH_SECONDS)
+    ; (time_conditions next_epoch_start)
+    epoch (if new_epoch_start
+              ; roll into a new epoch: it must begin after the old one ended and contain "now",
+              ; and it must begin at most ROLL_SLACK_SECONDS ago. Without that bound, after an
+              ; idle period a council could back-date a roll to ~now - EPOCH, spend a full cap,
+              ; roll again moments later and spend a second cap.
+              (if (any (not (= (+ 0 new_epoch_start) new_epoch_start)) (> epoch_end new_epoch_start))
+                  (x "allowance: invalid epoch roll")
+                  (list
+                    (list (list ASSERT_SECONDS_ABSOLUTE new_epoch_start)
+                          (list ASSERT_BEFORE_SECONDS_ABSOLUTE (+ new_epoch_start EPOCH_SECONDS))
+                          (list ASSERT_BEFORE_SECONDS_ABSOLUTE (+ new_epoch_start ROLL_SLACK_SECONDS)))
+                    new_epoch_start))
+              ; same epoch: must still be inside it
+              (list (list (list ASSERT_BEFORE_SECONDS_ABSOLUTE epoch_end)) EPOCH_START))
+    payments_hash (sha256tree payments)
+    payout_ph (curry_hashes PAYOUT_MOD_HASH (list (sha256 1 VAULT_PH) payments_hash))
+    (if (all (= (strlen TREASURY_ID) 32)
+             (= (strlen COUNCIL_ID) 32)
+             (= (strlen PAYOUT_MOD_HASH) 32)
+             (= (strlen VAULT_PH) 32)
+             (= (+ 0 EPOCH_START) EPOCH_START)
+             (= (+ 0 EPOCH_SECONDS) EPOCH_SECONDS)
+             (> EPOCH_SECONDS 0)
+             payments)
+        (c (list ASSERT_MY_AMOUNT 1)
+          (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE
+                   (sha256 "chia-dao-v1-payout" (sha256 2 (sha256tree asset) (sha256 2 payments_hash H_NIL)))
+                   (singleton_puzzle_hash COUNCIL_ID council_inner_ph))
+            (c (list SEND_MESSAGE MSG_PUZZLE_TO_PUZZLE
+                     (module_message (list (list REQ_VAULT vault_coin_ph payout_ph)))
+                     (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
+              (c (list CREATE_COIN (self_inner_ph MOD_HASH CONFIG (f (r epoch)) new_spent) 1 (list TREASURY_ID))
+                 (f epoch)))))
+        (x "allowance: misconfigured epoch or empty payout"))
+  )
+)

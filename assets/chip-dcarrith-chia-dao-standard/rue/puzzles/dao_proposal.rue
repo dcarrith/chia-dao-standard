@@ -1,0 +1,556 @@
+// dao_proposal.rue
+// ===========================================================================
+// Proposal state machine (`singleton_top_layer_v1_1` *inner* puzzle).
+//
+// Lifecycle (one singleton per proposal; launcher ID == `PROPOSAL_ID`):
+//   launch ──► VOTING (STATE 0) ──vote*──► VOTING ──finalize──┬─► QUEUED (STATE 1)
+//                                                             └─► melt (failed)
+//   QUEUED ──execute (after TIMELOCK, before TIMELOCK+WINDOW)──► melt + treasury message
+//   QUEUED ──veto (guardian M-of-N, before GUARDIAN_SUNSET)────► melt, bond → vault
+//   QUEUED ──expire (after TIMELOCK+WINDOW)────────────────────► melt, bond → proposer
+//   QUEUED ──reject (treasury proves relative quorum failed)───► melt, bond → vault
+//
+// Migrated from puzzles/opus/dao_proposal.clsp.
+// Curried:
+//   PARAMS PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END STATE YES NO ABSTAIN
+// Solution:
+//   (lineage action args)
+// ===========================================================================
+
+import dao_lib::*;
+
+export inline const STATE_VOTING: Int = 0;
+export inline const STATE_QUEUED: Int = 1;
+
+inline const ACTION_VOTE: Int = 1;
+inline const ACTION_FINALIZE: Int = 2;
+inline const ACTION_EXECUTE: Int = 3;
+inline const ACTION_VETO: Int = 4;
+inline const ACTION_EXPIRE: Int = 5;
+inline const ACTION_REJECT: Int = 6;
+
+export struct EveProposalLineage {
+    birth_height: Int,
+}
+
+export struct StepProposalLineage {
+    parent_parent_id: Bytes32,
+    p_state: Int,
+    p_yes: Int,
+    p_no: Int,
+    p_abstain: Int,
+}
+
+export struct VoteRecord {
+    lockup_parent: Bytes32,
+    amount: Int,
+    owner_pubkey: PublicKey,
+    active_votes_hash: Bytes32,
+    choice: Int,
+}
+
+struct TallyResult {
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    conds: List<Condition>,
+}
+
+fn my_inner_ph(
+    params: DaoParams,
+    params_hash: Bytes32,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    state: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+) -> Bytes32 {
+    proposal_inner_puzzle_hash(
+        params.proposal_mod_hash,
+        params_hash,
+        proposal_id,
+        proposer_ph,
+        exec_hash,
+        voting_start,
+        voting_end,
+        state,
+        yes,
+        no,
+        abstain,
+    )
+}
+
+fn lineage_conditions(
+    params: DaoParams,
+    params_hash: Bytes32,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    state: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    lineage: Any,
+) -> List<Condition> {
+    let pair = unchecked_cast::<(Any, Any)>(lineage);
+    if !(pair.rest is nil) {
+        // Normal form: prove parent was this module with the stated prior state
+        let step = unchecked_cast::<StepProposalLineage>(lineage);
+        let parent_inner = my_inner_ph(
+            params,
+            params_hash,
+            proposal_id,
+            proposer_ph,
+            exec_hash,
+            voting_start,
+            voting_end,
+            step.p_state,
+            step.p_yes,
+            step.p_no,
+            step.p_abstain,
+        );
+        return [
+            AssertMyParentId {
+                parent_id: coinid(
+                    step.parent_parent_id,
+                    singleton_puzzle_hash(proposal_id, parent_inner),
+                    params.proposal_bond,
+                ),
+            },
+        ];
+    }
+
+    // Eve form: parent is the launcher, state must be pristine
+    let eve = unchecked_cast::<EveProposalLineage>(lineage);
+    let pristine = (state == 0) && (yes == 0) && (no == 0) && (abstain == 0);
+    let valid_eve = pristine
+        && ((proposal_id as Bytes).length == 32)
+        && ((proposer_ph as Bytes).length == 32)
+        && ((exec_hash as Bytes).length == 32)
+        && (params.proposal_bond > 0)
+        && ((params.proposal_bond & 1) != 0)
+        && is_canonical_int(voting_start)
+        && is_canonical_int(voting_end)
+        && is_canonical_int(eve.birth_height)
+        && (voting_end > voting_start)
+        && !(params.min_voting_blocks > (voting_end - voting_start))
+        && (params.pass_bps > 0)
+        && !(params.pass_bps > BPS_DENOMINATOR)
+        && !((eve.birth_height + params.min_review_blocks) > voting_start);
+
+    if !valid_eve {
+        raise "proposal: invalid eve";
+    }
+
+    [
+        AssertMyParentId { parent_id: proposal_id },
+        AssertMyBirthHeight { height: eve.birth_height },
+    ]
+}
+
+fn tally(
+    lockup_mod_hash: Bytes32,
+    h_lockup_mod: Bytes32,
+    h_max_lock: Bytes32,
+    h_tail: Bytes32,
+    h_prop_id: Bytes32,
+    h_end_tail: Bytes32,
+    records: List<VoteRecord>,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    conds: List<Condition>,
+) -> TallyResult {
+    if records is nil {
+        return TallyResult { yes, no, abstain, conds };
+    }
+
+    let rec = records.first;
+    let lockup_inner_ph = curry_tree_hash(
+        lockup_mod_hash,
+        [
+            h_lockup_mod,
+            h_max_lock,
+            tree_hash_atom(rec.owner_pubkey as Bytes),
+            rec.active_votes_hash,
+        ],
+    );
+    let lockup_id = coinid(
+        rec.lockup_parent,
+        curry_tree_hash(CAT_MOD_HASH, [CAT_MOD_HASH_HASH, h_tail, lockup_inner_ph]),
+        rec.amount,
+    );
+
+    if !((rec.amount > 0) && ((rec.choice == 0) | (rec.choice == 1) | (rec.choice == 2))) {
+        raise "proposal: bad choice";
+    }
+
+    let recv = ReceiveMessage {
+        mode: MSG_VOTE_MODE,
+        message: tree_hash_pair(
+            h_prop_id,
+            tree_hash_pair(tree_hash_atom(rec.choice as Bytes), h_end_tail),
+        ),
+        sender: [lockup_id],
+    };
+
+    tally(
+        lockup_mod_hash,
+        h_lockup_mod,
+        h_max_lock,
+        h_tail,
+        h_prop_id,
+        h_end_tail,
+        records.rest,
+        if rec.choice == 1 { yes + rec.amount } else { yes },
+        if rec.choice == 0 { no + rec.amount } else { no },
+        if rec.choice == 2 { abstain + rec.amount } else { abstain },
+        [recv, ...conds],
+    )
+}
+
+fn melt_and_pay(destination: Bytes32, bond: Int, hint: Bytes32) -> List<Condition> {
+    [
+        CreateCoin {
+            puzzle_hash: destination,
+            amount: SINGLETON_MELT_AMOUNT,
+        },
+        CreateCoin {
+            puzzle_hash: destination,
+            amount: bond - 1,
+            memos: Memos { value: [hint] },
+        },
+    ]
+}
+
+fn do_vote(
+    params: DaoParams,
+    params_hash: Bytes32,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    records: List<VoteRecord>,
+) -> List<Condition> {
+    if records is nil {
+        raise "proposal: empty vote batch";
+    }
+
+    let res = tally(
+        params.lockup_mod_hash,
+        tree_hash_atom(params.lockup_mod_hash),
+        tree_hash_atom(params.max_lock_blocks as Bytes),
+        tree_hash_atom(params.gov_tail_hash),
+        tree_hash_atom(proposal_id),
+        tree_hash_pair(tree_hash_atom(voting_end as Bytes), H_NIL),
+        records,
+        yes,
+        no,
+        abstain,
+        nil,
+    );
+
+    [
+        AssertHeightAbsolute { height: voting_start },
+        AssertBeforeHeightAbsolute { height: voting_end },
+        CreateCoin {
+            puzzle_hash: my_inner_ph(
+                params,
+                params_hash,
+                proposal_id,
+                proposer_ph,
+                exec_hash,
+                voting_start,
+                voting_end,
+                STATE_VOTING,
+                res.yes,
+                res.no,
+                res.abstain,
+            ),
+            amount: params.proposal_bond,
+            memos: Memos { value: [params.treasury_id] },
+        },
+        ...res.conds,
+    ]
+}
+
+fn do_finalize(
+    params: DaoParams,
+    params_hash: Bytes32,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    late: Bool,
+) -> List<Condition> {
+    let turnout = yes + no + abstain;
+    let quorum_met = !(params.quorum > turnout);
+    let passed = quorum_met
+        && (yes > 0)
+        && (params.pass_bps > 0)
+        && !(params.pass_bps > BPS_DENOMINATOR)
+        && !(((yes + no) * params.pass_bps) > (yes * BPS_DENOMINATOR))
+        && !(params.min_voting_blocks > (voting_end - voting_start));
+    let deadline = voting_end + params.max_lock_blocks;
+
+    let body: List<Condition> = if passed {
+        if late {
+            [
+                AssertHeightAbsolute { height: deadline },
+                ...melt_and_pay(proposer_ph, params.proposal_bond, params.treasury_id),
+            ]
+        } else {
+            [
+                AssertBeforeHeightAbsolute { height: deadline },
+                CreateCoin {
+                    puzzle_hash: my_inner_ph(
+                        params,
+                        params_hash,
+                        proposal_id,
+                        proposer_ph,
+                        exec_hash,
+                        voting_start,
+                        voting_end,
+                        STATE_QUEUED,
+                        yes,
+                        no,
+                        abstain,
+                    ),
+                    amount: params.proposal_bond,
+                    memos: Memos { value: [params.treasury_id] },
+                },
+            ]
+        }
+    } else {
+        let dest = if quorum_met { proposer_ph } else { params.vault_ph };
+        melt_and_pay(dest, params.proposal_bond, params.treasury_id)
+    };
+
+    [AssertHeightAbsolute { height: voting_end }, ...body]
+}
+
+fn do_execute(
+    params: DaoParams,
+    exec_hash: Bytes32,
+    proposer_ph: Bytes32,
+    treasury_inner_ph: Bytes32,
+) -> List<Condition> {
+    [
+        AssertSecondsRelative { seconds: params.timelock_seconds },
+        AssertBeforeSecondsRelative {
+            seconds: params.timelock_seconds + params.execution_window_seconds,
+        },
+        SendMessage {
+            mode: MSG_PUZZLE_TO_PUZZLE,
+            message: exec_hash,
+            receiver: [singleton_puzzle_hash(params.treasury_id, treasury_inner_ph)],
+        },
+        ...melt_and_pay(proposer_ph, params.proposal_bond, params.treasury_id),
+    ]
+}
+
+fn do_veto(
+    params: DaoParams,
+    proposal_id: Bytes32,
+    guardian_inner_ph: Bytes32,
+) -> List<Condition> {
+    if !(params.guardian_id is nil) && ((params.guardian_id as Bytes).length == 32) {
+        return [
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: sha256("chia-dao-v1-veto" + proposal_id),
+                sender: [singleton_puzzle_hash(params.guardian_id, guardian_inner_ph)],
+            },
+            AssertBeforeSecondsAbsolute { seconds: params.guardian_sunset },
+            ...melt_and_pay(params.vault_ph, params.proposal_bond, params.treasury_id),
+        ];
+    }
+    raise "proposal: no guardian configured";
+}
+
+fn do_expire(params: DaoParams, proposer_ph: Bytes32) -> List<Condition> {
+    [
+        AssertSecondsRelative {
+            seconds: params.timelock_seconds + params.execution_window_seconds,
+        },
+        ...melt_and_pay(proposer_ph, params.proposal_bond, params.treasury_id),
+    ]
+}
+
+fn do_reject(
+    params: DaoParams,
+    proposal_id: Bytes32,
+    treasury_inner_ph: Bytes32,
+) -> List<Condition> {
+    [
+        ReceiveMessage {
+            mode: MSG_REJECT_MODE,
+            message: sha256("chia-dao-v1-reject" + proposal_id),
+            sender: [singleton_puzzle_hash(params.treasury_id, treasury_inner_ph)],
+        },
+        ...melt_and_pay(params.vault_ph, params.proposal_bond, params.treasury_id),
+    ]
+}
+
+fn one_hash(args: Any) -> Bytes32 {
+    if args is (Any, Any) {
+        let first = args.first;
+        if (args.rest is nil) && (first is Bytes) && (first.length == 32) {
+            return unchecked_cast::<Bytes32>(first);
+        }
+        raise "proposal: bad args";
+    }
+    raise "proposal: bad args";
+}
+
+fn parse_late(args: Any) -> Bool {
+    if args is nil {
+        return false;
+    }
+    if args is (Any, Any) {
+        let first = args.first;
+        if (args.rest is nil) && (first is Bytes) && (unchecked_cast::<Int>(first) == 1) {
+            return true;
+        }
+        raise "proposal: bad args";
+    }
+    raise "proposal: bad args";
+}
+
+export fn main(
+    params: DaoParams,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    state: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    lineage: Any,
+    action: Int,
+    args: Any,
+) -> List<Condition> {
+    let params_hash = tree_hash(params);
+    let lin_conds = lineage_conditions(
+        params,
+        params_hash,
+        proposal_id,
+        proposer_ph,
+        exec_hash,
+        voting_start,
+        voting_end,
+        state,
+        yes,
+        no,
+        abstain,
+        lineage,
+    );
+
+    let act_conds = if state == STATE_VOTING {
+        if action == ACTION_VOTE {
+            do_vote(
+                params,
+                params_hash,
+                proposal_id,
+                proposer_ph,
+                exec_hash,
+                voting_start,
+                voting_end,
+                yes,
+                no,
+                abstain,
+                unchecked_cast::<List<VoteRecord>>(args),
+            )
+        } else if action == ACTION_FINALIZE {
+            do_finalize(
+                params,
+                params_hash,
+                proposal_id,
+                proposer_ph,
+                exec_hash,
+                voting_start,
+                voting_end,
+                yes,
+                no,
+                abstain,
+                parse_late(args),
+            )
+        } else {
+            raise "proposal: action not allowed while voting";
+        }
+    } else if state == STATE_QUEUED {
+        if action == ACTION_EXECUTE {
+            do_execute(params, exec_hash, proposer_ph, one_hash(args))
+        } else if action == ACTION_VETO {
+            do_veto(params, proposal_id, one_hash(args))
+        } else if action == ACTION_EXPIRE {
+            if !(args is nil) {
+                raise "proposal: bad args";
+            }
+            do_expire(params, proposer_ph)
+        } else if action == ACTION_REJECT {
+            do_reject(params, proposal_id, one_hash(args))
+        } else {
+            raise "proposal: action not allowed while queued";
+        }
+    } else {
+        raise "proposal: unknown state";
+    };
+
+    [
+        AssertMyAmount { amount: params.proposal_bond },
+        ...merge_list(lin_conds, act_conds),
+    ]
+}
+
+test fn test_proposal_eve_finalize() {
+    let params = DaoParams {
+        treasury_id: sha256("treasury"),
+        proposal_mod_hash: sha256("proposal_mod"),
+        lockup_mod_hash: sha256("lockup_mod"),
+        gov_tail_hash: sha256("gov_tail"),
+        max_lock_blocks: 1000,
+        vault_ph: sha256("vault_ph"),
+        guardian_id: sha256("guardian"),
+        guardian_sunset: 9999999,
+        quorum: 10,
+        pass_bps: 5000,
+        min_review_blocks: 10,
+        min_voting_blocks: 50,
+        timelock_seconds: 172800,
+        execution_window_seconds: 86400,
+        proposal_bond: 1,
+    };
+    let conds = main(
+        params,
+        sha256("prop_1"),
+        sha256("proposer"),
+        sha256("exec"),
+        100,
+        200,
+        0,
+        0,
+        0,
+        0,
+        EveProposalLineage { birth_height: 80 },
+        2,
+        nil,
+    );
+    assert !(conds is nil);
+}

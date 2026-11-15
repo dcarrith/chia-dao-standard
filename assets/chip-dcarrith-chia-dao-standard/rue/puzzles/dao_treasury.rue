@@ -1,0 +1,706 @@
+// dao_treasury.rue
+// ===========================================================================
+// DAO treasury controller (`singleton_top_layer_v1_1` *inner* puzzle).
+// The singleton's launcher ID is the DAO's permanent identity (`TREASURY_ID`).
+//
+// Four actions:
+//   1. GOVERNANCE EXECUTE: verifies a `STATE_QUEUED` `dao_proposal` singleton
+//      under this treasury's own `PARAMS`, checks relative quorum against the
+//      bucketed `SUPPLY_LOG` snapshot at `s_eff`, and executes its payload.
+//   2. MODULE RELAY: relays vault-spend (perm bit 1) or token-supply (perm bit 2)
+//      requests from DAO-approved module singletons (`dao_allowance`, `dao_registry`).
+//   3. GENESIS BOOTSTRAP: one-time execution of the precommitted genesis payload.
+//   4. REJECT: proves a queued proposal fails relative quorum and sends a
+//      mode-0x13 reject message so the proposal melts and forfeits its bond.
+//
+// Migrated from puzzles/opus/dao_treasury.clsp.
+// Curried:  MOD_HASH  PARAMS  MODULES  QUORUM_BPS  SUPPLY_LOG
+// Solution: (action args)
+// ===========================================================================
+
+import dao_lib::*;
+
+inline const ACTION_EXECUTE: Int = 1;
+inline const ACTION_MODULE: Int = 2;
+inline const ACTION_BOOTSTRAP: Int = 3;
+inline const ACTION_REJECT: Int = 4;
+
+inline const STATE_QUEUED: Int = 1;
+inline const SUPPLY_SLACK_BLOCKS: Int = 64;
+inline const RETENTION_FACTOR: Int = 3;
+inline const LOG_BUCKETS: Int = 32;
+
+inline const REQ_VAULT: Int = 1;
+inline const REQ_SUPPLY: Int = 2;
+inline const PERM_VAULT: Int = 1;
+inline const PERM_SUPPLY: Int = 2;
+
+export struct ModulePerm {
+    module_launcher_id: Bytes32,
+    ...perms: Int,
+}
+
+export struct SupplyBucket {
+    bucket: Int,
+    supply: Int,
+    peak: Int,
+}
+
+export struct SupplyOp {
+    cat_inner_ph: Bytes32,
+    amount: Int,
+}
+
+export struct TreasuryPayload {
+    new_inner_ph: Bytes32 | nil,
+    supply_ops: List<SupplyOp>,
+    ...conditions: List<Condition>,
+}
+
+export struct ExecuteArgs {
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    payload: TreasuryPayload,
+    now_h: Int,
+}
+
+export struct ModuleRequest {
+    kind: Int,
+    target_ph: Bytes32,
+    value: Any,
+}
+
+export struct ModuleRelayArgs {
+    module_id: Bytes32,
+    module_inner_ph: Bytes32,
+    requests: List<ModuleRequest>,
+    now_h: Int,
+}
+
+export struct BootstrapArgs {
+    payload: TreasuryPayload,
+    now_h: Int,
+}
+
+export struct RejectArgs {
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+    exec_hash: Bytes32,
+}
+
+struct LogUpdateResult {
+    new_log: List<SupplyBucket>,
+    time_conditions: List<Condition>,
+}
+
+struct SupplyFoldResult {
+    delta: Int,
+    conds: List<Condition>,
+}
+
+struct QuorumVerdict {
+    met: Bool,
+    ...retention_condition: Condition,
+}
+
+fn self_inner_ph(
+    mod_hash: Bytes32,
+    params_hash: Bytes32,
+    modules: List<ModulePerm>,
+    quorum_bps: Int,
+    supply_log: Any,
+) -> Bytes32 {
+    curry_tree_hash(
+        mod_hash,
+        [
+            tree_hash_atom(mod_hash),
+            params_hash,
+            tree_hash(modules),
+            tree_hash_atom(quorum_bps as Bytes),
+            tree_hash(supply_log),
+        ],
+    )
+}
+
+fn snapshot_walk(log: List<SupplyBucket>, b: Int, wlo: Int, acc: Int) -> Int {
+    if log is nil {
+        if 0 > acc {
+            raise "treasury: supply snapshot unavailable";
+        }
+        return acc;
+    }
+
+    let entry = log.first;
+    if entry.bucket > b {
+        return snapshot_walk(log.rest, b, wlo, acc);
+    }
+    if wlo > entry.bucket {
+        return max2(acc, entry.supply);
+    }
+    snapshot_walk(log.rest, b, wlo, max2(acc, entry.peak))
+}
+
+fn supply_at(log: List<SupplyBucket>, s: Int, g: Int) -> Int {
+    snapshot_walk(log, s / g, (s - SUPPLY_SLACK_BLOCKS) / g, -1)
+}
+
+fn prune_log(log: List<SupplyBucket>, cutoff: Int) -> List<SupplyBucket> {
+    if log is nil {
+        return nil;
+    }
+    if log.first.bucket > cutoff {
+        [log.first, ...prune_log(log.rest, cutoff)]
+    } else {
+        [log.first]
+    }
+}
+
+fn log_update(
+    log: List<SupplyBucket>,
+    delta: Int,
+    now_h: Int,
+    max_lock: Int,
+    retention: Int,
+) -> LogUpdateResult {
+    if log is nil {
+        raise "treasury: bad supply update";
+    }
+    let g = 1 + (max_lock / LOG_BUCKETS);
+    let last = log.first;
+    let k = max2(now_h / g, last.bucket);
+    let new_supply = last.supply + delta;
+    let cutoff = ((now_h - (retention + SUPPLY_SLACK_BLOCKS)) / g) - 1;
+
+    if 0 > new_supply {
+        raise "treasury: bad supply update";
+    }
+
+    let next_log: List<SupplyBucket> = if k == last.bucket {
+        [
+            SupplyBucket {
+                bucket: k,
+                supply: new_supply,
+                peak: max2(last.peak, new_supply),
+            },
+            ...prune_log(log.rest, cutoff),
+        ]
+    } else {
+        [
+            SupplyBucket {
+                bucket: k,
+                supply: new_supply,
+                peak: max2(last.supply, new_supply),
+            },
+            ...prune_log(log, cutoff),
+        ]
+    };
+
+    LogUpdateResult {
+        new_log: next_log,
+        time_conditions: [
+            AssertHeightAbsolute { height: now_h },
+            AssertBeforeHeightAbsolute { height: now_h + SUPPLY_SLACK_BLOCKS },
+        ],
+    }
+}
+
+fn maybe_log_update(
+    log: List<SupplyBucket>,
+    delta: Int,
+    now_h: Int,
+    max_lock: Int,
+) -> LogUpdateResult {
+    if delta != 0 {
+        log_update(log, delta, 0 + now_h, max_lock, RETENTION_FACTOR * max_lock)
+    } else {
+        LogUpdateResult { new_log: log, time_conditions: nil }
+    }
+}
+
+fn valid_quorum_bps(quorum_bps: Int) -> Bool {
+    is_canonical_int(quorum_bps) && !(0 > quorum_bps) && !(quorum_bps > BPS_DENOMINATOR)
+}
+
+fn allowed_send(c: SendMessage) -> Bool {
+    let mode_any: Any = c.mode;
+    let valid_mode = !(mode_any is (Any, Any))
+        && (((mode_any as Bytes) == (MSG_PUZZLE_TO_PUZZLE as Bytes))
+            || ((mode_any as Bytes) == (MSG_PUZZLE_TO_COIN as Bytes)));
+    if !valid_mode || (c.receiver is nil) {
+        return false;
+    }
+    let recv_any: Any = c.receiver.first;
+    (c.receiver.rest is nil) && !(recv_any is (Any, Any)) && ((recv_any as Bytes).length == 32)
+}
+
+fn filter_payload(conds: List<Condition>) -> List<Condition> {
+    if conds is nil {
+        return nil;
+    }
+    let c = conds.first;
+    let c_pair = unchecked_cast::<(Any, Any)>(c);
+    let op_any = c_pair.first;
+    if op_any is (Any, Any) {
+        raise "treasury: forbidden payload condition";
+    }
+    let op_bytes = op_any as Bytes;
+    if op_bytes == (REMARK as Bytes) {
+        return [c, ...filter_payload(conds.rest)];
+    }
+    if op_bytes == (SEND_MESSAGE as Bytes) {
+        if allowed_send(unchecked_cast::<SendMessage>(c)) {
+            return [c, ...filter_payload(conds.rest)];
+        }
+        raise "treasury: supply messages must use supply_ops";
+    }
+    if (0 + unchecked_cast::<Int>(op_any)) == CREATE_COIN {
+        raise "treasury: CREATE_COIN forbidden in payload";
+    }
+    raise "treasury: forbidden payload condition";
+}
+
+fn supply_message(gov_tail_hash: Bytes32, inner_ph: Bytes32, amount: Int) -> Condition {
+    SendMessage {
+        mode: MSG_SUPPLY_MODE,
+        message: sha256("chia-dao-v1-supply" + (amount as Bytes)),
+        receiver: [cat_puzzle_hash(gov_tail_hash, inner_ph)],
+    }
+}
+
+fn supply_messages(
+    gov_tail_hash: Bytes32,
+    vault_ph: Bytes32,
+    ops: List<SupplyOp>,
+    delta: Int,
+    conds: List<Condition>,
+) -> SupplyFoldResult {
+    if ops is nil {
+        return SupplyFoldResult { delta, conds };
+    }
+    let op = ops.first;
+    let valid = ((op.cat_inner_ph as Bytes).length == 32)
+        && (op.amount != 0)
+        && ((op.amount > 0) || (op.cat_inner_ph == vault_ph));
+    if !valid {
+        raise "treasury: bad supply op";
+    }
+    supply_messages(
+        gov_tail_hash,
+        vault_ph,
+        ops.rest,
+        delta + op.amount,
+        [supply_message(gov_tail_hash, op.cat_inner_ph, op.amount), ...conds],
+    )
+}
+
+fn run_payload(
+    mod_hash: Bytes32,
+    params: DaoParams,
+    params_hash: Bytes32,
+    modules: List<ModulePerm>,
+    quorum_bps: Int,
+    log: List<SupplyBucket>,
+    payload: TreasuryPayload,
+    now_h: Int,
+) -> List<Condition> {
+    let sup = supply_messages(params.gov_tail_hash, params.vault_ph, payload.supply_ops, 0, nil);
+    let upd = maybe_log_update(log, sup.delta, now_h, params.max_lock_blocks);
+
+    let next_inner_ph = if !(payload.new_inner_ph is nil) {
+        if !(payload.supply_ops is nil) {
+            raise "treasury: supply_ops and new_inner_ph are exclusive";
+        }
+        if (payload.new_inner_ph as Bytes).length != 32 {
+            raise "treasury: bad new_inner_ph";
+        }
+        payload.new_inner_ph
+    } else {
+        self_inner_ph(mod_hash, params_hash, modules, quorum_bps, upd.new_log)
+    };
+
+    [
+        AssertMyAmount { amount: 1 },
+        CreateCoin {
+            puzzle_hash: next_inner_ph,
+            amount: 1,
+            memos: Memos { value: [params.treasury_id] },
+        },
+        ...merge_list(
+            upd.time_conditions,
+            merge_list(sup.conds, filter_payload(payload.conditions)),
+        ),
+    ]
+}
+
+fn queued_proposal_ph(
+    proposal_mod_hash: Bytes32,
+    params_hash: Bytes32,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+) -> Bytes32 {
+    singleton_puzzle_hash(
+        proposal_id,
+        proposal_inner_puzzle_hash(
+            proposal_mod_hash,
+            params_hash,
+            proposal_id,
+            proposer_ph,
+            exec_hash,
+            voting_start,
+            voting_end,
+            STATE_QUEUED,
+            yes,
+            no,
+            abstain,
+        ),
+    )
+}
+
+fn relative_quorum(
+    max_lock_blocks: Int,
+    quorum_bps: Int,
+    supply_log: List<SupplyBucket>,
+    voting_start: Int,
+    voting_end: Int,
+    turnout: Int,
+) -> QuorumVerdict {
+    let s_eff = max2(voting_start, voting_end - max_lock_blocks);
+    let snapshot = supply_at(supply_log, s_eff, 1 + (max_lock_blocks / LOG_BUCKETS));
+    QuorumVerdict {
+        met: !((quorum_bps * snapshot) > (turnout * BPS_DENOMINATOR)),
+        retention_condition: AssertBeforeHeightAbsolute {
+            height: s_eff + (RETENTION_FACTOR * max_lock_blocks),
+        },
+    }
+}
+
+fn governance_execute(
+    mod_hash: Bytes32,
+    params: DaoParams,
+    modules: List<ModulePerm>,
+    quorum_bps: Int,
+    supply_log: List<SupplyBucket>,
+    args: ExecuteArgs,
+) -> List<Condition> {
+    let params_hash = tree_hash(params);
+    let exec_hash = tree_hash(args.payload);
+    let prop_ph = queued_proposal_ph(
+        params.proposal_mod_hash,
+        params_hash,
+        args.proposal_id,
+        args.proposer_ph,
+        exec_hash,
+        args.voting_start,
+        args.voting_end,
+        args.yes,
+        args.no,
+        args.abstain,
+    );
+
+    let quorum_conds: List<Condition> = if quorum_bps != 0 {
+        let verdict = relative_quorum(
+            params.max_lock_blocks,
+            quorum_bps,
+            supply_log,
+            args.voting_start,
+            args.voting_end,
+            args.yes + args.no + args.abstain,
+        );
+        if !verdict.met {
+            raise "treasury: relative quorum not met";
+        }
+        [verdict.retention_condition]
+    } else {
+        nil
+    };
+
+    [
+        ReceiveMessage {
+            mode: MSG_PUZZLE_TO_PUZZLE,
+            message: exec_hash,
+            sender: [prop_ph],
+        },
+        ...merge_list(
+            quorum_conds,
+            run_payload(
+                mod_hash,
+                params,
+                params_hash,
+                modules,
+                quorum_bps,
+                supply_log,
+                args.payload,
+                args.now_h,
+            ),
+        ),
+    ]
+}
+
+fn governance_reject(
+    mod_hash: Bytes32,
+    params: DaoParams,
+    modules: List<ModulePerm>,
+    quorum_bps: Int,
+    supply_log: List<SupplyBucket>,
+    args: RejectArgs,
+) -> List<Condition> {
+    if quorum_bps == 0 {
+        raise "treasury: no relative quorum to fail";
+    }
+    let verdict = relative_quorum(
+        params.max_lock_blocks,
+        quorum_bps,
+        supply_log,
+        args.voting_start,
+        args.voting_end,
+        args.yes + args.no + args.abstain,
+    );
+    if verdict.met {
+        raise "treasury: relative quorum met";
+    }
+
+    let params_hash = tree_hash(params);
+    let prop_ph = queued_proposal_ph(
+        params.proposal_mod_hash,
+        params_hash,
+        args.proposal_id,
+        args.proposer_ph,
+        args.exec_hash,
+        args.voting_start,
+        args.voting_end,
+        args.yes,
+        args.no,
+        args.abstain,
+    );
+
+    [
+        AssertMyAmount { amount: 1 },
+        verdict.retention_condition,
+        SendMessage {
+            mode: MSG_REJECT_MODE,
+            message: sha256("chia-dao-v1-reject" + args.proposal_id),
+            receiver: [prop_ph, params.proposal_bond],
+        },
+        CreateCoin {
+            puzzle_hash: self_inner_ph(mod_hash, params_hash, modules, quorum_bps, supply_log),
+            amount: 1,
+            memos: Memos { value: [params.treasury_id] },
+        },
+    ]
+}
+
+fn module_perms(modules: List<ModulePerm>, module_id: Bytes32) -> Int {
+    if modules is nil {
+        raise "treasury: unknown module";
+    }
+    if modules.first.module_launcher_id == module_id {
+        modules.first.perms
+    } else {
+        module_perms(modules.rest, module_id)
+    }
+}
+
+fn relay(
+    gov_tail_hash: Bytes32,
+    perms: Int,
+    requests: List<ModuleRequest>,
+    delta: Int,
+    conds: List<Condition>,
+) -> SupplyFoldResult {
+    if requests is nil {
+        return SupplyFoldResult { delta, conds };
+    }
+    let req = requests.first;
+    if req.kind == REQ_VAULT {
+        if (perms & PERM_VAULT) == 0 {
+            raise "treasury: module lacks vault permission";
+        }
+        if !(((req.target_ph as Bytes).length == 32) && (req.value is Bytes)) {
+            raise "treasury: bad module request";
+        }
+        let delegated_ph = unchecked_cast::<Bytes32>(req.value);
+        if (delegated_ph as Bytes).length != 32 {
+            raise "treasury: bad module request";
+        }
+        let msg = SendMessage {
+            mode: MSG_PUZZLE_TO_PUZZLE,
+            message: delegated_ph,
+            receiver: [req.target_ph],
+        };
+        return relay(gov_tail_hash, perms, requests.rest, delta, [msg, ...conds]);
+    }
+    if req.kind == REQ_SUPPLY {
+        if (perms & PERM_SUPPLY) == 0 {
+            raise "treasury: module lacks supply permission";
+        }
+        let amount = unchecked_cast::<Int>(req.value);
+        let valid = ((req.target_ph as Bytes).length == 32) && (amount != 0);
+        if !valid {
+            raise "treasury: bad module request";
+        }
+        return relay(
+            gov_tail_hash,
+            perms,
+            requests.rest,
+            delta + amount,
+            [supply_message(gov_tail_hash, req.target_ph, amount), ...conds],
+        );
+    }
+    raise "treasury: bad module request";
+}
+
+fn module_relay(
+    mod_hash: Bytes32,
+    params: DaoParams,
+    modules: List<ModulePerm>,
+    quorum_bps: Int,
+    supply_log: List<SupplyBucket>,
+    args: ModuleRelayArgs,
+) -> List<Condition> {
+    if args.requests is nil {
+        raise "treasury: bad module request";
+    }
+    let perms = module_perms(modules, args.module_id);
+    let rel = relay(params.gov_tail_hash, perms, args.requests, 0, nil);
+    let upd = maybe_log_update(supply_log, rel.delta, args.now_h, params.max_lock_blocks);
+
+    [
+        AssertMyAmount { amount: 1 },
+        ReceiveMessage {
+            mode: MSG_PUZZLE_TO_PUZZLE,
+            message: module_message(args.requests),
+            sender: [singleton_puzzle_hash(args.module_id, args.module_inner_ph)],
+        },
+        CreateCoin {
+            puzzle_hash: self_inner_ph(mod_hash, tree_hash(params), modules, quorum_bps, upd.new_log),
+            amount: 1,
+            memos: Memos { value: [params.treasury_id] },
+        },
+        ...merge_list(upd.time_conditions, rel.conds),
+    ]
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    params: DaoParams,
+    modules: List<ModulePerm>,
+    quorum_bps: Int,
+    supply_log: Any,
+    action: Int,
+    args: Any,
+) -> List<Condition> {
+    if !valid_quorum_bps(quorum_bps) {
+        raise "treasury: bad quorum_bps";
+    }
+    let head = unchecked_cast::<(Any, Any)>(supply_log).first;
+    if !(head is Bytes) {
+        let log = unchecked_cast::<List<SupplyBucket>>(supply_log);
+        if action == ACTION_EXECUTE {
+            return governance_execute(
+                mod_hash,
+                params,
+                modules,
+                quorum_bps,
+                log,
+                unchecked_cast::<ExecuteArgs>(args),
+            );
+        }
+        if action == ACTION_MODULE {
+            return module_relay(
+                mod_hash,
+                params,
+                modules,
+                quorum_bps,
+                log,
+                unchecked_cast::<ModuleRelayArgs>(args),
+            );
+        }
+        if action == ACTION_BOOTSTRAP {
+            raise "treasury: bootstrap unavailable";
+        }
+        if action == ACTION_REJECT {
+            return governance_reject(
+                mod_hash,
+                params,
+                modules,
+                quorum_bps,
+                log,
+                unchecked_cast::<RejectArgs>(args),
+            );
+        }
+        raise "treasury: unknown action";
+    }
+
+    // Genesis-pending: only the precommitted bootstrap payload may run
+    if action == ACTION_BOOTSTRAP {
+        let b_args = unchecked_cast::<BootstrapArgs>(args);
+        let genesis_hash = unchecked_cast::<Bytes32>(head);
+        if tree_hash(b_args.payload) == genesis_hash {
+            return run_payload(
+                mod_hash,
+                params,
+                tree_hash(params),
+                modules,
+                quorum_bps,
+                [SupplyBucket { bucket: 0, supply: 0, peak: 0 }],
+                b_args.payload,
+                b_args.now_h,
+            );
+        }
+        raise "treasury: bootstrap unavailable";
+    }
+
+    raise "treasury: awaiting genesis";
+}
+
+test fn test_treasury_bootstrap() {
+    let mod_hash = sha256("dao_treasury");
+    let params = DaoParams {
+        treasury_id: sha256("treasury"),
+        proposal_mod_hash: sha256("proposal_mod"),
+        lockup_mod_hash: sha256("lockup_mod"),
+        gov_tail_hash: sha256("gov_tail"),
+        max_lock_blocks: 1000,
+        vault_ph: sha256("vault_ph"),
+        guardian_id: nil,
+        guardian_sunset: 0,
+        quorum: 10,
+        pass_bps: 5000,
+        min_review_blocks: 10,
+        min_voting_blocks: 50,
+        timelock_seconds: 172800,
+        execution_window_seconds: 86400,
+        proposal_bond: 1,
+    };
+    let payload = TreasuryPayload {
+        new_inner_ph: nil,
+        supply_ops: nil,
+        conditions: nil,
+    };
+    let conds = main(
+        mod_hash,
+        params,
+        nil,
+        1000,
+        [tree_hash(payload)],
+        3,
+        BootstrapArgs { payload, now_h: 100 },
+    );
+    assert !(conds is nil);
+}

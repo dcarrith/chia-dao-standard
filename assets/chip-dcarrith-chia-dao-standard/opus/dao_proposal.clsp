@@ -1,0 +1,339 @@
+; dao_proposal.clsp
+; ===========================================================================
+; Proposal state machine. This is a singleton_top_layer_v1_1 *inner* puzzle.
+;
+; Lifecycle (one singleton per proposal; launcher ID == PROPOSAL_ID):
+;
+;   launch ──► VOTING (STATE 0) ──vote*──► VOTING ──finalize──┬─► QUEUED (STATE 1)
+;                                                             └─► melt (failed)
+;   QUEUED ──execute (after TIMELOCK, before TIMELOCK+WINDOW)──► melt + treasury message
+;   QUEUED ──veto (guardian M-of-N, before GUARDIAN_SUNSET)────► melt, bond → vault
+;   QUEUED ──expire (after TIMELOCK+WINDOW)────────────────────► melt, bond → proposer
+;   QUEUED ──reject (treasury proves relative quorum failed)───► melt, bond → vault
+;
+; Trust model / why the tallies can be believed
+; ---------------------------------------------
+; Anyone can launch a singleton with any inner puzzle, including this one curried with fake
+; tallies. So EVERY spend proves where it came from:
+;   * Eve form  (lineage = (birth_height)): my parent IS my launcher
+;     (ASSERT_MY_PARENT_ID PROPOSAL_ID). STATE and all tallies must be exactly nil
+;     (non-canonical zeros are rejected). The coin must be born at least MIN_REVIEW_BLOCKS
+;     before voting opens (ASSERT_MY_BIRTH_HEIGHT).
+;   * Normal form (lineage = (parent_parent_id p_state p_yes p_no p_abstain)): my parent was
+;     this same module curried with the same PARAMS / content and the given state. Its coin
+;     ID is rebuilt with `coinid` and asserted.
+; By induction, every live proposal coin with this module carries tallies built ONLY from
+; vote messages it verified. A forged eve with nonzero tallies is unspendable, and a forged
+; child of a foreign inner puzzle fails the parent proof.
+;
+; The treasury rebuilds this proposal's full puzzle hash with ITS OWN PARAMS before it acts on
+; an execute message. So quorum, threshold and timelock can't be weakened by the proposer,
+; and changing the DAO rules invalidates in-flight proposals instead of retroactively
+; re-scoring them.
+;
+; Votes: each record names a dao_vote_lockup CAT coin. Its coin ID is rebuilt on-chain from
+; (parent, CAT(GOV_TAIL, lockup(owner, active_votes_hash)), amount), and the vote is accepted
+; with RECEIVE_MESSAGE mode 0x3a (sender coin ID, receiver puzzle hash). Weight = the real
+; CAT amount. Duplicate records need duplicate sends, which consensus rejects (messages
+; match 1:1).
+;
+; PARAMS (identical list curried into dao_treasury):
+;   (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+;    GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+;    TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND)
+;
+; Solution: (lineage action args)
+;   action 1 vote     args: (vote_records...)  each (lockup_parent amount owner_pubkey active_votes_hash choice)
+;   action 2 finalize args: () normally; (1) = "late": close a passing proposal after
+;                           VOTING_END + MAX_LOCK_BLOCKS (bond refunded, never queued)
+;   action 3 execute  args: (treasury_inner_ph)
+;   action 4 veto     args: (guardian_inner_ph)
+;   action 5 expire   args: ()
+;   action 6 reject   args: (treasury_inner_ph)
+; ===========================================================================
+(mod (PARAMS PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END STATE YES NO ABSTAIN
+      lineage action args)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  (defconstant STATE_VOTING 0)
+  (defconstant STATE_QUEUED 1)
+
+  (defconstant ACTION_VOTE 1)
+  (defconstant ACTION_FINALIZE 2)
+  (defconstant ACTION_EXECUTE 3)
+  (defconstant ACTION_VETO 4)
+  (defconstant ACTION_EXPIRE 5)
+  (defconstant ACTION_REJECT 6)
+
+  (defconstant MSG_VOTE_MODE 0x3a)   ; 0b111010: sender coin id -> receiver puzzle hash
+  (defconstant MSG_REJECT_MODE 0x13) ; 0b010011: sender puzzle hash -> receiver puzzle hash + amount
+
+  (defconstant BPS_DENOMINATOR 10000)
+
+  ; ---------------------------------------------------------------- helpers
+
+  (defun my_inner_ph (PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                      state yes no abstain)
+    (proposal_inner_puzzle_hash (f (r PARAMS)) params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH
+                                VOTING_START VOTING_END state yes no abstain)
+  )
+
+  (defun lineage_conditions (PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                             STATE YES NO ABSTAIN lineage)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      (if (r lineage)
+          ; ---- normal form: prove parent was this module with the stated prior state
+          (assign (pp_id p_state p_yes p_no p_abstain) lineage
+            (list
+              (list ASSERT_MY_PARENT_ID
+                (coinid pp_id
+                  (singleton_puzzle_hash PROPOSAL_ID
+                    (my_inner_ph PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                                 p_state p_yes p_no p_abstain))
+                  PROPOSAL_BOND))
+            )
+          )
+          ; ---- eve form: parent is the launcher, state must be pristine
+          (if (all (not (any STATE YES NO ABSTAIN))
+                   (= (strlen PROPOSAL_ID) 32)
+                   (= (strlen PROPOSER_PH) 32)
+                   (= (strlen EXEC_HASH) 32)
+                   (> PROPOSAL_BOND 0)
+                   (logand PROPOSAL_BOND 1)
+                   (= (+ 0 VOTING_START) VOTING_START)
+                   (= (+ 0 VOTING_END) VOTING_END)
+                   (= (+ 0 (f lineage)) (f lineage))
+                   (> VOTING_END VOTING_START)
+                   (not (> MIN_VOTING_BLOCKS (- VOTING_END VOTING_START)))
+                   (> PASS_BPS 0)
+                   (not (> PASS_BPS BPS_DENOMINATOR))
+                   (not (> (+ (f lineage) MIN_REVIEW_BLOCKS) VOTING_START)))
+              (list
+                (list ASSERT_MY_PARENT_ID PROPOSAL_ID)
+                (list ASSERT_MY_BIRTH_HEIGHT (f lineage))
+              )
+              (x "proposal: invalid eve")
+          )
+      )
+    )
+  )
+
+  ; Fold vote records into (yes no abstain receive_conditions) using pre-hashed loop invariants.
+  (defun tally (LOCKUP_MOD_HASH h_lockup_mod h_max_lock h_tail h_prop_id h_end_tail
+                records yes no abstain conds)
+    (if records
+        (assign
+          (parent amount owner_pubkey active_votes_hash choice) (f records)
+          lockup_inner_ph (curry_hashes LOCKUP_MOD_HASH
+                            (list h_lockup_mod h_max_lock (sha256 1 owner_pubkey) active_votes_hash))
+          lockup_id (coinid parent (curry_hashes CAT_MOD_HASH (list CAT_MOD_HASH_HASH h_tail lockup_inner_ph)) amount)
+          (if (all (> amount 0) (any (= choice 0) (= choice 1) (= choice 2)))
+              (tally LOCKUP_MOD_HASH h_lockup_mod h_max_lock h_tail h_prop_id h_end_tail (r records)
+                (if (= choice 1) (+ yes amount) yes)
+                (if (= choice 0) (+ no amount) no)
+                (if (= choice 2) (+ abstain amount) abstain)
+                (c (list RECEIVE_MESSAGE MSG_VOTE_MODE
+                         (sha256 2 h_prop_id (sha256 2 (sha256 1 choice) h_end_tail))
+                         lockup_id)
+                   conds))
+              (x "proposal: bad choice")
+          )
+        )
+        (list yes no abstain conds)
+    )
+  )
+
+  ; Melt the singleton and send BOND-1 (even) to DESTINATION. The extra mojo becomes fee.
+  ; The melt MUST come first and the payout MUST be even (singleton v1.1 permits only one odd output).
+  (defun melt_and_pay (destination bond hint)
+    (list
+      (list CREATE_COIN destination SINGLETON_MELT_AMOUNT)
+      (list CREATE_COIN destination (- bond 1) (list hint))
+    )
+  )
+
+  ; ---------------------------------------------------------------- actions
+
+  (defun do_vote (PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                  YES NO ABSTAIN records)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      (new_yes new_no new_abstain receives)
+        (tally LOCKUP_MOD_HASH (sha256 1 LOCKUP_MOD_HASH) (sha256 1 MAX_LOCK_BLOCKS) (sha256 1 GOV_TAIL_HASH)
+               (sha256 1 PROPOSAL_ID) (sha256 2 (sha256 1 VOTING_END) H_NIL)
+               records YES NO ABSTAIN ())
+      (if records
+          (c (list ASSERT_HEIGHT_ABSOLUTE VOTING_START)
+            (c (list ASSERT_BEFORE_HEIGHT_ABSOLUTE VOTING_END)
+              (c (list CREATE_COIN
+                       (my_inner_ph PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                                    STATE_VOTING new_yes new_no new_abstain)
+                       PROPOSAL_BOND
+                       (list TREASURY_ID))
+                 receives)))
+          (x "proposal: empty vote batch")
+      )
+    )
+  )
+
+  ; Finalize. A passing proposal must be queued before FINALIZE_DEADLINE = VOTING_END +
+  ; MAX_LOCK_BLOCKS. Otherwise an approval could sit unfinalized indefinitely, then be queued
+  ; and executed long after the electorate moved on (the execution window is measured from
+  ; finalize, not from the vote). After the deadline, a passing proposal can only be closed
+  ; with args = (1) ("late"), which refunds the bond because quorum was met.
+  (defun do_finalize (PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                      YES NO ABSTAIN late)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      turnout (+ YES NO ABSTAIN)
+      quorum_met (not (> QUORUM turnout))
+      passed (all quorum_met
+                  (> YES 0)
+                  (> PASS_BPS 0)
+                  (not (> PASS_BPS BPS_DENOMINATOR))
+                  (not (> (* (+ YES NO) PASS_BPS) (* YES BPS_DENOMINATOR)))
+                  (not (> MIN_VOTING_BLOCKS (- VOTING_END VOTING_START))))
+      deadline (+ VOTING_END MAX_LOCK_BLOCKS)
+      (c (list ASSERT_HEIGHT_ABSOLUTE VOTING_END)
+        (if passed
+            (if late
+                ; passed but nobody queued it in time: close it, refund the bond
+                (c (list ASSERT_HEIGHT_ABSOLUTE deadline)
+                   (melt_and_pay PROPOSER_PH PROPOSAL_BOND TREASURY_ID))
+                (list
+                  (list ASSERT_BEFORE_HEIGHT_ABSOLUTE deadline)
+                  (list CREATE_COIN
+                        (my_inner_ph PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                                     STATE_QUEUED YES NO ABSTAIN)
+                        PROPOSAL_BOND
+                        (list TREASURY_ID))
+                )
+            )
+            ; failed: refund if quorum was reached (honest loss), otherwise forfeit to the vault (spam deterrent)
+            (melt_and_pay (if quorum_met PROPOSER_PH VAULT_PH) PROPOSAL_BOND TREASURY_ID)
+        )
+      )
+    )
+  )
+
+  (defun do_execute (PARAMS EXEC_HASH PROPOSER_PH treasury_inner_ph)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      (c (list ASSERT_SECONDS_RELATIVE TIMELOCK_SECONDS)
+        (c (list ASSERT_BEFORE_SECONDS_RELATIVE (+ TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS))
+          (c (list SEND_MESSAGE MSG_PUZZLE_TO_PUZZLE EXEC_HASH (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
+             (melt_and_pay PROPOSER_PH PROPOSAL_BOND TREASURY_ID))))
+    )
+  )
+
+  (defun do_veto (PARAMS PROPOSAL_ID guardian_inner_ph)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      (if (= (strlen GUARDIAN_ID) 32)
+          (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_COIN
+                   (sha256 "chia-dao-v1-veto" PROPOSAL_ID)
+                   (singleton_puzzle_hash GUARDIAN_ID guardian_inner_ph))
+            (c (list ASSERT_BEFORE_SECONDS_ABSOLUTE GUARDIAN_SUNSET)
+               (melt_and_pay VAULT_PH PROPOSAL_BOND TREASURY_ID)))
+          (x "proposal: no guardian configured")
+      )
+    )
+  )
+
+  (defun do_expire (PARAMS PROPOSER_PH)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      (c (list ASSERT_SECONDS_RELATIVE (+ TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS))
+         (melt_and_pay PROPOSER_PH PROPOSAL_BOND TREASURY_ID))
+    )
+  )
+
+  ; The treasury proved this queued proposal fails relative quorum (it can never execute):
+  ; melt and forfeit the bond to the vault, as for a failed absolute quorum.
+  (defun do_reject (PARAMS PROPOSAL_ID treasury_inner_ph)
+    (assign
+      (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH
+       GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS MIN_VOTING_BLOCKS
+       TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND) PARAMS
+      (c (list RECEIVE_MESSAGE MSG_REJECT_MODE (sha256 "chia-dao-v1-reject" PROPOSAL_ID)
+               (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
+         (melt_and_pay VAULT_PH PROPOSAL_BOND TREASURY_ID))
+    )
+  )
+
+  (defun one_hash (args)
+    (if (l args)
+        (if (all (not (r args)) (= (strlen (f args)) 32))
+            (f args)
+            (x "proposal: bad args"))
+        (x "proposal: bad args"))
+  )
+
+  (defun parse_late (args)
+    (if args
+        (if (l args)
+            (if (all (= (f args) 1) (not (r args)))
+                1
+                (x "proposal: bad args"))
+            (x "proposal: bad args"))
+        ())
+  )
+
+  (defun dispatch (PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                   STATE YES NO ABSTAIN action args)
+    (if (= STATE STATE_VOTING)
+        (if (= action ACTION_VOTE)
+            (do_vote PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END YES NO ABSTAIN args)
+            (if (= action ACTION_FINALIZE)
+                (do_finalize PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END YES NO ABSTAIN
+                             (parse_late args))
+                (x "proposal: action not allowed while voting")
+            )
+        )
+        (if (= STATE STATE_QUEUED)
+            (if (= action ACTION_EXECUTE)
+                (do_execute PARAMS EXEC_HASH PROPOSER_PH (one_hash args))
+                (if (= action ACTION_VETO)
+                    (do_veto PARAMS PROPOSAL_ID (one_hash args))
+                    (if (= action ACTION_EXPIRE)
+                        (if args (x "proposal: bad args") (do_expire PARAMS PROPOSER_PH))
+                        (if (= action ACTION_REJECT)
+                            (do_reject PARAMS PROPOSAL_ID (one_hash args))
+                            (x "proposal: action not allowed while queued"))
+                    )
+                )
+            )
+            (x "proposal: unknown state")
+        )
+    )
+  )
+
+  ; ---------------------------------------------------------------- main
+
+  (assign
+    params_hash (sha256tree PARAMS)
+    bond (f (r (r (r (r (r (r (r (r (r (r (r (r (r (r PARAMS)))))))))))))))
+    (c (list ASSERT_MY_AMOUNT bond)
+       (merge_lists
+         (lineage_conditions PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                             STATE YES NO ABSTAIN lineage)
+         (dispatch PARAMS params_hash PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END
+                   STATE YES NO ABSTAIN action args)))
+  )
+)

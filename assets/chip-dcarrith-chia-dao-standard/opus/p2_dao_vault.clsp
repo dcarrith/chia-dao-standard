@@ -1,0 +1,77 @@
+; p2_dao_vault.clsp
+; ===========================================================================
+; Custody puzzle for every DAO asset. Use it bare for XCH, or as the inner puzzle of a
+; CAT2 coin, an NFT ownership layer, a DID, etc. All copies share one inner puzzle hash:
+;     VAULT_PH = curry(p2_dao_vault, MOD_HASH, TREASURY_ID)
+; Deposits are plain payments to VAULT_PH (hint: TREASURY_ID), which never contend with
+; the treasury singleton.
+;
+; Spend paths:
+;  1. treasury  : The treasury singleton (any inner puzzle state, identified by its
+;                 unforgeable launcher ID) sent this coin
+;                 SEND_MESSAGE 0x12 (sha256tree delegated_puzzle) <this coin's puzzle hash>.
+;                 The coin then runs delegated_puzzle with an executor-chosen solution.
+;                 Typical delegated puzzle: dao_vault_payout (pay N outputs, change to vault).
+;  2. absorb    : PERMISSIONLESS consolidation. A lead vault coin absorbs sibling vault coins
+;                 of the SAME full puzzle hash (same asset), recreating one coin at
+;                 VAULT_PH with the summed amount. Value can't leave the vault on this path.
+;                 The lead sends each sibling a mode-0x17 message bound to that sibling's exact
+;                 coin ID, which it rebuilds with `coinid`.
+;  3. absorbed  : The sibling side of (2). It must receive the absorb message from a coin
+;                 with its own puzzle hash, and it creates nothing.
+;
+; Solution:
+;   (1 treasury_inner_ph delegated_puzzle delegated_solution)
+;   (2 my_puzzle_hash my_amount ((sibling_parent sibling_amount) ...))
+;   (3 my_puzzle_hash)
+; ===========================================================================
+(mod (MOD_HASH TREASURY_ID action args)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  (defconstant ACTION_TREASURY 1)
+  (defconstant ACTION_ABSORB 2)
+  (defconstant ACTION_ABSORBED 3)
+  (defconst ABSORB_MSG (sha256 "chia-dao-v1-vault-absorb"))
+
+  (defun absorb_messages (my_puzzle_hash siblings total conds)
+    (if siblings
+        (assign (parent amount) (f siblings)
+          (absorb_messages my_puzzle_hash (r siblings) (+ total amount)
+            (c (list SEND_MESSAGE MSG_PUZZLE_TO_COIN ABSORB_MSG (coinid parent my_puzzle_hash amount)) conds))
+        )
+        (list total conds)
+    )
+  )
+
+  (if (= action ACTION_TREASURY)
+      (assign (treasury_inner_ph delegated_puzzle delegated_solution) args
+        (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE (sha256tree delegated_puzzle)
+                 (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
+           (a delegated_puzzle delegated_solution))
+      )
+      (if (= action ACTION_ABSORB)
+          (assign
+            (my_puzzle_hash my_amount siblings) args
+            (total sends) (absorb_messages my_puzzle_hash siblings my_amount ())
+            my_inner_ph (curry_hashes MOD_HASH (list (sha256 1 MOD_HASH) (sha256 1 TREASURY_ID)))
+            (if siblings
+                (c (list ASSERT_MY_PUZZLEHASH my_puzzle_hash)
+                  (c (list ASSERT_MY_AMOUNT my_amount)
+                    (c (list CREATE_COIN my_inner_ph total (list TREASURY_ID))
+                       sends)))
+                (x "vault: nothing to absorb")
+            )
+          )
+          (if (= action ACTION_ABSORBED)
+              (list
+                (list ASSERT_MY_PUZZLEHASH (f args))
+                (list RECEIVE_MESSAGE MSG_PUZZLE_TO_COIN ABSORB_MSG (f args))
+              )
+              (x "vault: unknown action")
+          )
+      )
+  )
+)

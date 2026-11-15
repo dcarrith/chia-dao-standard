@@ -1,0 +1,39 @@
+; dao_mint_eve.clsp
+; ===========================================================================
+; Permissionless issuance eve puzzle. This is a CAT2 *inner* puzzle for the eve coin of a
+; dao_gov_tail mint: a governance supply_op, or a dao_registry enroll/reenroll batch (both
+; relayed by the treasury as a supply message).
+;
+; The outputs are curried in, so the puzzle hash CAT(TAIL, dao_mint_eve(OUTPUTS)) commits
+; to exactly who receives what:
+;   * A governance proposal names that inner puzzle hash in its supply_op, so voters
+;     approve the recipients and amounts, not just a total.
+;   * dao_registry rebuilds this hash on-chain from the batch, with one 1-mojo output per
+;     enrolled identity, paid to dao_member_lockup(pk, votes_hash).
+; Anyone may spend the eve coin (no signature), but only to OUTPUTS, and only if its TAIL
+; approves. So an executor can't redirect or resize the issuance, and the recipient doesn't
+; need to be online.
+;
+; Curried:  OUTPUTS = ((inner_puzzle_hash amount memos) ...)   amount > 0
+; Solution: (tail_reveal tail_solution)
+; ===========================================================================
+(mod (OUTPUTS tail_reveal tail_solution)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+
+  (defun create_outputs (outputs tail_reveal tail_solution)
+    (if outputs
+        (assign (ph amount memos) (f outputs)
+          (if (> amount 0)
+              (c (if memos (list CREATE_COIN ph amount memos) (list CREATE_COIN ph amount))
+                 (create_outputs (r outputs) tail_reveal tail_solution))
+              (x "mint_eve: non-positive amount")
+          )
+        )
+        (list (list CREATE_COIN () CAT_TAIL_MAGIC tail_reveal tail_solution))
+    )
+  )
+
+  (create_outputs OUTPUTS tail_reveal tail_solution)
+)

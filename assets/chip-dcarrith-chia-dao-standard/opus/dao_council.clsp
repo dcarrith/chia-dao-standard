@@ -1,0 +1,70 @@
+; dao_council.clsp
+; ===========================================================================
+; M-of-N multisig controller. This is a singleton_top_layer_v1_1 *inner* puzzle.
+; Instantiate it twice for a DAO:
+;   * COUNCIL  - authorizes rate-limited treasury payouts (dao_treasury action 2).
+;   * GUARDIAN - may veto queued proposals until GUARDIAN_SUNSET (dao_proposal action 4).
+; Because each is a singleton, membership can rotate (M-of-N signs a recreation with a
+; new MEMBERS_ROOT) without touching the treasury, which pins only the launcher ID.
+;
+; Members follow the CHIP-43 (MIPS) member-puzzle convention, so the audited, mainnet-
+; deployed member puzzles from chia_puzzles plug in unchanged:
+;   bls_member         - BLS12-381 key (Chia wallets, Ledger/Keystone via CHIP-27)
+;   secp256r1_member   - P-256 / Secure Enclave / HSM keys
+;   passkey_member     - WebAuthn passkeys (Face ID / Touch ID / YubiKey)
+;   secp256k1_member   - Ethereum-style keys
+;   singleton_member   - another singleton (a member's own vault, or a sub-DAO!)
+; A member puzzle is run as (a member_puzzle (c delegated_puzzle_hash member_solution))
+; and returns conditions (signatures / message receipts) that bind it to this spend.
+;
+; Membership is committed as a Merkle root, so non-signing members stay private:
+;   leaf   = (sha256 1 (sha256tree member_puzzle))
+;   branch = (sha256 2 left right)
+; member_proof is the tree with signing leaves revealed as (() member_puzzle . member_solution)
+; and every other subtree pruned to its 32-byte hash. A leaf position can be revealed only
+; once, so one member can't be counted twice.
+;
+; The delegated puzzle's conditions are emitted as-is. It MUST recreate this singleton
+; (one odd CREATE_COIN to this or a rotated inner puzzle hash), which is how rotation works.
+;
+; Curried:  M  MEMBERS_ROOT
+; Solution: (delegated_puzzle delegated_solution member_proof)
+; ===========================================================================
+(mod (M MEMBERS_ROOT delegated_puzzle delegated_solution member_proof)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  ; Returns (root_hash signer_count member_conditions).
+  (defun walk (dph node)
+    (if (l node)
+        (if (f node)
+            ; branch (left . right)
+            (assign
+              (lh lc lconds) (walk dph (f node))
+              (rh rc rconds) (walk dph (r node))
+              (list (sha256 2 lh rh) (+ lc rc) (merge_lists lconds rconds))
+            )
+            ; revealed leaf (() member_puzzle . member_solution)
+            (list (sha256 1 (sha256tree (f (r node))))
+                  1
+                  (a (f (r node)) (c dph (r (r node)))))
+        )
+        ; pruned subtree
+        (if (= (strlen node) 32)
+            (list node 0 ())
+            (x "council: bad pruned node")
+        )
+    )
+  )
+
+  (assign
+    dph (sha256tree delegated_puzzle)
+    (root count member_conds) (walk dph member_proof)
+    (if (all (= root MEMBERS_ROOT) (> M 0) (not (> M count)))
+        (merge_lists member_conds (a delegated_puzzle delegated_solution))
+        (x "council: threshold not met")
+    )
+  )
+)

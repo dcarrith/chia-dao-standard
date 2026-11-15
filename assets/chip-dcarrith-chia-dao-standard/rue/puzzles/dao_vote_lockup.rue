@@ -1,0 +1,90 @@
+// dao_vote_lockup.rue
+// ===========================================================================
+// Governance-token vote lockup. This is a CAT2 *inner* puzzle.
+//
+// A holder locks governance CATs by sending them to:
+//   CAT(GOV_TAIL, dao_vote_lockup(MOD_HASH, MAX_LOCK_BLOCKS, OWNER_PUBKEY, nil))
+//
+// Action 1 (vote): casts a mode-0x3a CHIP-0025 vote message to `dao_proposal`,
+//                  prunes closed voting windows, and recreates the lockup coin.
+// Action 2 (exit): unlocks tokens once every active voting window has closed
+//                  (`ASSERT_HEIGHT_ABSOLUTE max_end`), authorized by `AGG_SIG_ME`.
+//
+// Migrated from puzzles/opus/dao_vote_lockup.clsp.
+// Curried:  MOD_HASH  MAX_LOCK_BLOCKS  OWNER_PUBKEY  ACTIVE_VOTES
+// Solution: (action args)
+// ===========================================================================
+
+import dao_lib::*;
+import lockup_lib::*;
+
+inline const ACTION_VOTE: Int = 1;
+inline const ACTION_EXIT: Int = 2;
+
+export struct ExitLockupArgs {
+    delegated_puzzle: fn(...solution: Any) -> List<CatInnerCondition>,
+    delegated_solution: Any,
+}
+
+fn exit_lockup(
+    owner_pubkey: PublicKey,
+    active_votes: List<ActiveVote>,
+    delegated_puzzle: fn(...solution: Any) -> List<CatInnerCondition>,
+    delegated_solution: Any,
+) -> List<CatInnerCondition> {
+    let delegated_conds = delegated_puzzle(...delegated_solution);
+    [
+        AssertHeightAbsolute { height: 0 + max_end(active_votes, 0) },
+        AggSigMe {
+            public_key: owner_pubkey,
+            message: sha256("chia-dao-v1-exit" + tree_hash(delegated_puzzle)),
+        },
+        ...delegated_conds,
+    ]
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    max_lock_blocks: Int,
+    owner_pubkey: PublicKey,
+    active_votes: List<ActiveVote>,
+    action: Int,
+    args: Any,
+) -> List<CatInnerCondition> {
+    if action == ACTION_VOTE {
+        return lockup_vote(
+            mod_hash,
+            max_lock_blocks,
+            owner_pubkey,
+            active_votes,
+            unchecked_cast::<VoteArgs>(args),
+        );
+    }
+
+    if action == ACTION_EXIT {
+        let exit_args = unchecked_cast::<ExitLockupArgs>(args);
+        return exit_lockup(
+            owner_pubkey,
+            active_votes,
+            exit_args.delegated_puzzle,
+            exit_args.delegated_solution,
+        );
+    }
+
+    raise "lockup: unknown action";
+}
+
+test fn test_vote_lockup_vote() {
+    let mod_hash = sha256("dao_vote_lockup");
+    let pk = 0x97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb as PublicKey;
+    let vote_args = VoteArgs {
+        proposal_id: sha256("prop_1"),
+        proposal_inner_ph: sha256("prop_inner"),
+        choice: 1,
+        voting_end: 5000,
+        prune_height: 4900,
+        my_amount: 100,
+    };
+    let conds = main(mod_hash, 1000, pk, nil, 1, vote_args);
+    assert !(conds is nil);
+}

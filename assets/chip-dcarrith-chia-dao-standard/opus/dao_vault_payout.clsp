@@ -1,0 +1,43 @@
+; dao_vault_payout.clsp
+; ===========================================================================
+; Canonical delegated puzzle that a p2_dao_vault coin runs when the treasury authorizes a
+; payout. It pays a fixed list of outputs and returns ALL remaining value to CHANGE_PH
+; (normally VAULT_PH). The executor can't skim value: the amount is asserted and the
+; change is computed on-chain.
+;
+; The treasury council path builds this puzzle's hash itself from the payment list, so
+; the council can't swap in a different delegated puzzle. Governance proposals can use
+; the same template for XCH or for CAT-wrapped vault coins (amounts are in that asset's
+; mojos).
+;
+; Curried: CHANGE_PH  PAYMENTS = ((puzzle_hash amount memos) ...)
+; Solution: (my_amount)
+; ===========================================================================
+(mod (CHANGE_PH PAYMENTS my_amount)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+
+  (defun pay (payments total conds)
+    (if payments
+        (assign (ph amount memos) (f payments)
+          (if (> amount 0)
+              (pay (r payments) (+ total amount)
+                   (c (if memos (list CREATE_COIN ph amount memos) (list CREATE_COIN ph amount)) conds))
+              (x "payout: non-positive amount")
+          )
+        )
+        (list total conds)
+    )
+  )
+
+  (assign
+    (total conds) (pay PAYMENTS 0 ())
+    change (- my_amount total)
+    (if (> change -1)
+        (c (list ASSERT_MY_AMOUNT my_amount)
+           (if change (c (list CREATE_COIN CHANGE_PH change) conds) conds))
+        (x "payout: insufficient funds in coin")
+    )
+  )
+)

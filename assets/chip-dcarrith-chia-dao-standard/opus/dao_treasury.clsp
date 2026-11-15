@@ -1,0 +1,413 @@
+; dao_treasury.clsp
+; ===========================================================================
+; DAO treasury controller. This is a singleton_top_layer_v1_1 *inner* puzzle; the
+; singleton's launcher ID is the DAO's permanent identity (TREASURY_ID).
+;
+; The treasury singleton holds NO funds itself (its amount is always 1). Assets sit in
+; p2_dao_vault coins (bare XCH, or wrapped in CAT2 / NFT layers). Those coins can only be
+; spent when THIS singleton sends them a CHIP-25 message committing to the delegated puzzle
+; they must run. So:
+;   * deposits never touch the singleton: anyone pays VAULT_PH and there is no contention.
+;   * one authorization primitive covers XCH, every CAT, NFTs, DIDs and DataLayer stores.
+;
+; The treasury also owns the governance token's supply. dao_gov_tail accepts a mint or melt
+; only with a mode-0x1a supply message from this singleton, and this puzzle records every
+; supply change in SUPPLY_LOG in the same spend. So the log is exact by construction.
+;
+; Four actions:
+;
+; 1. GOVERNANCE EXECUTE. Fully DAO-controlled, with no upper bound.
+;    A dao_proposal coin in STATE_QUEUED that has served its timelock sends
+;    (SEND_MESSAGE 0x12 EXEC_HASH <treasury_ph>). The treasury rebuilds that proposal's
+;    full singleton puzzle hash with ITS OWN PARAMS and the revealed payload, and receives
+;    the message. Because the proposal's lineage proofs make its tallies trustworthy, a
+;    matching puzzle hash proves the payload passed quorum and threshold under the current
+;    rules, survived the veto window, and is executing inside its window.
+;
+;    RELATIVE QUORUM (QUORUM_BPS != 0). Turnout (yes + no + abstain) must be at least
+;    QUORUM_BPS / 10000 of the supply SNAPSHOT at s_eff = max(VOTING_START, VOTING_END -
+;    MAX_LOCK_BLOCKS), the first height at which any lockup could vote. Supply changes that
+;    land while a proposal is in flight therefore can't lower its bar; only a change within
+;    about G + 64 blocks after s_eff (G = bucket size) can raise it (fail-safe). The
+;    snapshot is read from SUPPLY_LOG, a bucketed log of (supply, peak) values: it never
+;    under-counts the supply at s_eff (a melt can't be back-dated into it, whatever now_h the
+;    spender picks), and after s_eff it can only rise. The log keeps RETENTION =
+;    3 * MAX_LOCK_BLOCKS of history in at most ~100 entries, and execute asserts
+;    height < s_eff + RETENTION so a pruned snapshot is never needed. Parameter constraint:
+;    blocks(TIMELOCK + EXECUTION_WINDOW) < MAX_LOCK_BLOCKS (otherwise late executes fail closed).
+;
+; 2. MODULE RELAY. MODULES lists DAO-approved singletons (by launcher ID) and what each may
+;    ask for. A module sends SEND_MESSAGE 0x12 module_message(requests) to the treasury, and
+;    the treasury relays every request it is allowed to make:
+;      (1 vault_coin_ph delegated_puzzle_hash)  perm bit 1: authorize one vault spend
+;      (2 cat_inner_ph amount)                  perm bit 2: mint (> 0) or melt (< 0)
+;    The policy lives in the module (e.g. dao_allowance: per-asset epoch caps for a council;
+;    dao_registry: sybil-resistant membership). Adding, removing or re-scoping a module is a
+;    governance migration of MODULES. Vault requests always use mode 0x12, which only
+;    p2_dao_vault accepts from the treasury.
+;
+; 3. GENESIS BOOTSTRAP (one-time). A fresh treasury is launched with SUPPLY_LOG =
+;    (genesis_payload_hash). Until bootstrapped, actions 1, 2 and 4 are disabled. Anyone may
+;    run the precommitted payload once; it typically mints the initial supply into vote
+;    lockups. So the initial supply is enforced on-chain, not just asserted by the deployer.
+;
+; 4. REJECT. A queued proposal that met the absolute QUORUM at finalize but fails relative
+;    quorum can never execute. Anyone may prove the failure; the treasury then sends the
+;    proposal SEND_MESSAGE 0x13 sha256("chia-dao-v1-reject" proposal_id) and the proposal
+;    melts, forfeiting its bond to the vault. The verdict uses the same fixed snapshot as
+;    execute, so exactly one of execute / reject is ever possible.
+;
+; payload = (new_inner_ph supply_ops . conditions)   (actions 1 and 3)
+;   new_inner_ph - () keeps the treasury as is. A 32-byte hash migrates it, e.g. to the same
+;                  module with new PARAMS / MODULES / QUORUM_BPS, or to a v2 module.
+;   supply_ops   - ((cat_inner_puzzle_hash amount) ...). For each op the treasury sends
+;                    SEND_MESSAGE 0x1a sha256("chia-dao-v1-supply" amount)
+;                                 CAT(GOV_TAIL_HASH, cat_inner_puzzle_hash)
+;                  and logs the summed change. A mint usually targets dao_mint_eve(OUTPUTS),
+;                  so voters approve exact recipients. supply_ops and new_inner_ph are
+;                  exclusive, because a successor's log is chosen by the proposal itself.
+;                  Target only inner puzzles that can't emit their own RECEIVE_MESSAGE 0x1a
+;                  (dao_mint_eve, dao_member_lockup, p2_dao_vault); a free-form inner puzzle
+;                  could consume the message without running the TAIL. Negative supply_ops
+;                  (governance melts) are enforced on-chain to target VAULT_PH only.
+;   conditions   - positive allowlist: only canonical REMARK (1) and canonical SEND_MESSAGE (66)
+;                  in modes 0x12 (puzzle->puzzle) or 0x17 (puzzle->coin) with a 32-byte receiver.
+;                  CREATE_COIN, reserved modes 0x1a/0x13, AGG_SIG_*, RECEIVE_MESSAGE, ASSERT_*,
+;                  RESERVE_FEE, SOFTFORK, and unknown/non-canonical opcodes are all rejected
+;                  on-chain so no proposer can gate permissionless execution or exploit
+;                  mempool-vs-block unknown-condition asymmetries.
+;
+; Curried:
+;   MOD_HASH    - tree hash of this uncurried module
+;   PARAMS      - governance parameters; identical list curried into every dao_proposal
+;   MODULES     - ((module_launcher_id . perms) ...); perms bit 1 = vault, bit 2 = supply
+;   QUORUM_BPS  - relative quorum in basis points of the supply snapshot (0 = off)
+;   SUPPLY_LOG  - ((bucket supply peak) ...) newest first; or (genesis_payload_hash) before
+;                 bootstrap. DAOs whose token has a foreign TAIL start at ((0 0 0)).
+;
+; Solution: (action args)
+;   action 1: (proposal_id proposer_ph voting_start voting_end yes no abstain payload now_h)
+;   action 2: (module_id module_inner_ph requests now_h)
+;   action 3: (payload now_h)
+;   action 4: (proposal_id proposer_ph voting_start voting_end yes no abstain exec_hash)
+;   now_h: a recent block height, asserted to be in (height - 64, height]. It picks the
+;          SUPPLY_LOG bucket of a supply change and is ignored when the supply doesn't change.
+; ===========================================================================
+(mod (MOD_HASH PARAMS MODULES QUORUM_BPS SUPPLY_LOG action args)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  (defconstant ACTION_EXECUTE 1)
+  (defconstant ACTION_MODULE 2)
+  (defconstant ACTION_BOOTSTRAP 3)
+  (defconstant ACTION_REJECT 4)
+  (defconstant STATE_QUEUED 1)
+  (defconstant BPS_DENOMINATOR 10000)
+  (defconstant SUPPLY_SLACK_BLOCKS 64)
+  (defconstant RETENTION_FACTOR 3)
+  (defconstant LOG_BUCKETS 32)          ; bucket width G = 1 + MAX_LOCK_BLOCKS / LOG_BUCKETS
+  (defconstant MSG_REJECT_MODE 0x13)    ; 0b010011: sender puzzle hash -> receiver puzzle hash + amount
+  (defconstant REQ_VAULT 1)
+  (defconstant REQ_SUPPLY 2)
+  (defconstant PERM_VAULT 1)
+  (defconstant PERM_SUPPLY 2)
+
+  (defun self_inner_ph (MOD_HASH params_hash MODULES QUORUM_BPS supply_log)
+    (curry_hashes MOD_HASH
+      (list (sha256 1 MOD_HASH) params_hash (sha256tree MODULES) (sha256 1 QUORUM_BPS)
+            (sha256tree supply_log)))
+  )
+
+  ; ------------------------------------------------------------ supply log
+  ;
+  ; SUPPLY_LOG = ((k supply peak) ...), newest first, k strictly decreasing. k is a BUCKET
+  ; index: a change made at real height H with now_h in (H - SLACK, H] goes to bucket
+  ; max(now_h / G, newest k), with G = 1 + MAX_LOCK_BLOCKS / LOG_BUCKETS. supply is the value
+  ; after the bucket's last change; peak is the highest value in force at any time during the
+  ; bucket (including the value carried in). Updates are applied in landing order (the
+  ; treasury is a singleton), so:
+  ;   * a change in bucket k landed in [k*G - SLACK + 1, (k+1)*G).
+  ;   * the log keeps at most (RETENTION + 2*SLACK) / G + 4 entries (about 100 for any
+  ;     MAX_LOCK_BLOCKS), however often the supply changes. A treasury spend can never be
+  ;     priced out of a block by supply churn.
+  ;   * an update is never refused for ordering, so it can't be used to block supply changes.
+
+  ; Supply snapshot at height S: an UPPER BOUND on the true supply at S, tight to within the
+  ; stamp uncertainty. Entries in buckets [ (S - SLACK)/G, S/G ] may hold changes that landed
+  ; on either side of S, so their peaks are all counted; the newest older entry gives the value
+  ; carried in. Consequences: a melt (or registry revoke) can never lower the snapshot of a
+  ; height before it landed, however the spender picks now_h; a supply change that lands after
+  ; S can only RAISE the snapshot, and not at all once the chain passes S + G + SLACK.
+  (defun supply_at (log s g)
+    (snapshot_walk log (/ s g) (/ (- s SUPPLY_SLACK_BLOCKS) g) -1)
+  )
+
+  ; ACC is -1 until an entry in the window is seen.
+  (defun snapshot_walk (log b wlo acc)
+    (if log
+        (assign (k supply peak) (f log)
+          (if (> k b)
+              (snapshot_walk (r log) b wlo acc)
+              (if (> wlo k)
+                  (max2 acc supply)
+                  (snapshot_walk (r log) b wlo (max2 acc peak)))))
+        (if (> 0 acc) (x "treasury: supply snapshot unavailable") acc))
+  )
+
+  ; Keep entries with k > CUTOFF plus the first one at or below it (the value carried in).
+  (defun prune_log (log cutoff)
+    (if log
+        (if (> (f (f log)) cutoff)
+            (c (f log) (prune_log (r log) cutoff))
+            (list (f log)))
+        ())
+  )
+
+  ; Add DELTA to LOG for a spend at real height H, now_h <= H < now_h + SLACK.
+  ; Returns (new_log time_conditions). Pruning keeps every entry any snapshot S > now_h -
+  ; RETENTION can read; executes and rejects assert height < s_eff + RETENTION, and
+  ; now_h <= height, so their snapshot is always intact.
+  (defun log_update (log delta now_h max_lock retention)
+    (assign
+      g (+ 1 (/ max_lock LOG_BUCKETS))
+      (last_k last_supply last_peak) (f log)
+      k (max2 (/ now_h g) last_k)
+      new_supply (+ last_supply delta)
+      cutoff (- (/ (- now_h (+ retention SUPPLY_SLACK_BLOCKS)) g) 1)
+      (if (> 0 new_supply)
+          (x "treasury: bad supply update")
+          (list
+            (if (= k last_k)
+                (c (list k new_supply (max2 last_peak new_supply)) (prune_log (r log) cutoff))
+                (c (list k new_supply (max2 last_supply new_supply)) (prune_log log cutoff)))
+            (list (list ASSERT_HEIGHT_ABSOLUTE now_h)
+                  (list ASSERT_BEFORE_HEIGHT_ABSOLUTE (+ now_h SUPPLY_SLACK_BLOCKS)))))
+    )
+  )
+
+  ; Apply DELTA to LOG if it is nonzero. Returns (new_log time_conditions).
+  (defun maybe_log_update (log delta now_h max_lock)
+    (if delta
+        (log_update log delta (+ 0 now_h) max_lock (* RETENTION_FACTOR max_lock))
+        (list log ()))
+  )
+
+  ; ------------------------------------------------------------ payloads
+
+  (defun valid_quorum_bps (QUORUM_BPS)
+    (all (= (+ 0 QUORUM_BPS) QUORUM_BPS)
+         (not (> 0 QUORUM_BPS))
+         (not (> QUORUM_BPS BPS_DENOMINATOR)))
+  )
+
+  ; Only canonical mode 0x12 (puzzle->puzzle) or 0x17 (puzzle->coin) with a 32-byte receiver
+  ; and exact (mode msg receiver) arity is permitted in governance payload SEND_MESSAGEs.
+  (defun allowed_send (args)
+    (assign (mode msg recv . tail) args
+      (all (any (= mode MSG_PUZZLE_TO_PUZZLE) (= mode MSG_PUZZLE_TO_COIN))
+           (= (strlen recv) 32)
+           (not tail)))
+  )
+
+  ; Positive allowlist for payload conditions:
+  ;   * canonical REMARK (1)
+  ;   * canonical SEND_MESSAGE (66) in mode 0x12 or 0x17 to a 32-byte receiver
+  ; Rejects CREATE_COIN (canonical or non-canonical 0x0033), reserved modes 0x1a/0x13, and
+  ; execution-gating/census-asymmetric conditions (AGG_SIG_*, RECEIVE_MESSAGE, ASSERT_*,
+  ; RESERVE_FEE, SOFTFORK, unknown/non-canonical opcodes).
+  (defun filter_payload (conds)
+    (if conds
+        (assign (op . rest) (f conds)
+          (if (= op REMARK)
+              (c (f conds) (filter_payload (r conds)))
+              (if (= op SEND_MESSAGE)
+                  (if (allowed_send rest)
+                      (c (f conds) (filter_payload (r conds)))
+                      (x "treasury: supply messages must use supply_ops"))
+                  (if (= (+ 0 op) CREATE_COIN)
+                      (x "treasury: CREATE_COIN forbidden in payload")
+                      (x "treasury: forbidden payload condition")))))
+        ())
+  )
+
+  (defun supply_message (GOV_TAIL_HASH inner_ph amount)
+    (list SEND_MESSAGE MSG_SUPPLY_MODE (sha256 "chia-dao-v1-supply" amount) (cat_puzzle_hash GOV_TAIL_HASH inner_ph))
+  )
+
+  ; Fold supply_ops into (delta send_conditions). Governance melts (amount < 0) may only target
+  ; VAULT_PH, preventing non-vault inner puzzles from consuming 0x1a without running dao_gov_tail
+  ; or melting a 1p1v dao_member_lockup coin without updating dao_registry.
+  (defun supply_messages (GOV_TAIL_HASH VAULT_PH ops delta conds)
+    (if ops
+        (assign (inner_ph amount) (f ops)
+          (if (all (= (strlen inner_ph) 32) (not (= amount 0)) (any (> amount 0) (= inner_ph VAULT_PH)))
+              (supply_messages GOV_TAIL_HASH VAULT_PH (r ops) (+ delta amount)
+                (c (supply_message GOV_TAIL_HASH inner_ph amount) conds))
+              (x "treasury: bad supply op")))
+        (list delta conds))
+  )
+
+  ; Run a governance or genesis payload against LOG.
+  (defun run_payload (MOD_HASH (@ PARAMS (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH)) params_hash MODULES QUORUM_BPS log
+                      (new_inner supply_ops . payload_conds) now_h)
+    (assign
+      (delta supply_conds) (supply_messages GOV_TAIL_HASH VAULT_PH supply_ops 0 ())
+      (new_log time_conds) (maybe_log_update log delta now_h MAX_LOCK_BLOCKS)
+      next_inner_ph (if new_inner
+                        (if supply_ops
+                            (x "treasury: supply_ops and new_inner_ph are exclusive")
+                            (if (= (strlen new_inner) 32)
+                                new_inner
+                                (x "treasury: bad new_inner_ph")))
+                        (self_inner_ph MOD_HASH params_hash MODULES QUORUM_BPS new_log))
+      (c (list ASSERT_MY_AMOUNT 1)
+        (c (list CREATE_COIN next_inner_ph 1 (list TREASURY_ID))
+          (merge_lists time_conds
+            (merge_lists supply_conds (filter_payload payload_conds)))))
+    )
+  )
+
+  ; ------------------------------------------------------------ actions 1 and 4
+
+  ; Full singleton puzzle hash of a QUEUED dao_proposal under THIS treasury's PARAMS.
+  (defun queued_proposal_ph ((TREASURY_ID PROPOSAL_MOD_HASH) params_hash proposal_id proposer_ph exec_hash
+                              voting_start voting_end yes no abstain)
+    (singleton_puzzle_hash proposal_id
+      (proposal_inner_puzzle_hash PROPOSAL_MOD_HASH params_hash proposal_id proposer_ph exec_hash
+                                  voting_start voting_end STATE_QUEUED yes no abstain))
+  )
+
+  ; Relative-quorum verdict for a proposal: (met . retention_condition). The snapshot height
+  ; s_eff = max(voting_start, voting_end - MAX_LOCK_BLOCKS) is the first height at which any
+  ; lockup could vote. supply_at never under-counts the supply at s_eff, and once the chain is
+  ; past s_eff it can only rise. So "met" can only turn into "not met", never the reverse:
+  ; once a proposal is rejected it could never have executed, and vice versa.
+  (defun relative_quorum (MAX_LOCK_BLOCKS QUORUM_BPS SUPPLY_LOG voting_start voting_end turnout)
+    (assign
+      s_eff (max2 voting_start (- voting_end MAX_LOCK_BLOCKS))
+      snapshot (supply_at SUPPLY_LOG s_eff (+ 1 (/ MAX_LOCK_BLOCKS LOG_BUCKETS)))
+      (c (not (> (* QUORUM_BPS snapshot) (* turnout BPS_DENOMINATOR)))
+         (list ASSERT_BEFORE_HEIGHT_ABSOLUTE (+ s_eff (* RETENTION_FACTOR MAX_LOCK_BLOCKS)))))
+  )
+
+  (defun governance_execute (MOD_HASH (@ PARAMS (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH)) MODULES QUORUM_BPS SUPPLY_LOG
+                             proposal_id proposer_ph voting_start voting_end yes no abstain payload now_h)
+    (assign
+      params_hash (sha256tree PARAMS)
+      exec_hash (sha256tree payload)
+      proposal_ph (queued_proposal_ph PARAMS params_hash proposal_id proposer_ph exec_hash voting_start voting_end yes no abstain)
+      quorum_conds (if QUORUM_BPS
+                       (assign verdict (relative_quorum MAX_LOCK_BLOCKS QUORUM_BPS SUPPLY_LOG voting_start voting_end
+                                                        (+ yes no abstain))
+                         (if (f verdict)
+                             (list (r verdict))
+                             (x "treasury: relative quorum not met")))
+                       ())
+      (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE exec_hash proposal_ph)
+         (merge_lists quorum_conds
+           (run_payload MOD_HASH PARAMS params_hash MODULES QUORUM_BPS SUPPLY_LOG payload now_h)))
+    )
+  )
+
+  ; REJECT: a queued proposal that passed the absolute floor at finalize but fails relative
+  ; quorum can never execute. Anyone may prove that here; the treasury then tells the proposal
+  ; (mode 0x13, which neither payloads' vault messages nor module relays use) to melt and
+  ; forfeit its bond to the vault. Without this, such a proposal would expire and refund its
+  ; bond, so the spam deterrent would not apply under relative quorum.
+  (defun governance_reject (MOD_HASH
+                            (@ PARAMS (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS
+                                       VAULT_PH GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS
+                                       MIN_VOTING_BLOCKS TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND))
+                            MODULES QUORUM_BPS SUPPLY_LOG
+                            proposal_id proposer_ph voting_start voting_end yes no abstain exec_hash)
+    (assign
+      verdict (if QUORUM_BPS
+                  (relative_quorum MAX_LOCK_BLOCKS QUORUM_BPS SUPPLY_LOG voting_start voting_end (+ yes no abstain))
+                  (x "treasury: no relative quorum to fail"))
+      (if (f verdict)
+          (x "treasury: relative quorum met")
+          (assign params_hash (sha256tree PARAMS)
+            (list
+              (list ASSERT_MY_AMOUNT 1)
+              (r verdict)
+              (list SEND_MESSAGE MSG_REJECT_MODE (sha256 "chia-dao-v1-reject" proposal_id)
+                    (queued_proposal_ph PARAMS params_hash proposal_id proposer_ph exec_hash voting_start voting_end yes no abstain)
+                    PROPOSAL_BOND)
+              (list CREATE_COIN (self_inner_ph MOD_HASH params_hash MODULES QUORUM_BPS SUPPLY_LOG) 1 (list TREASURY_ID)))))
+    )
+  )
+
+  ; ------------------------------------------------------------ action 2
+
+  (defun module_perms (modules module_id)
+    (if modules
+        (if (= (f (f modules)) module_id) (r (f modules)) (module_perms (r modules) module_id))
+        (x "treasury: unknown module"))
+  )
+
+  ; Fold module requests into (delta conditions).
+  (defun relay (GOV_TAIL_HASH perms requests delta conds)
+    (if requests
+        (assign (kind a b) (f requests)
+          (if (= kind REQ_VAULT)
+              (if (logand perms PERM_VAULT)
+                  (if (all (= (strlen a) 32) (= (strlen b) 32))
+                      (relay GOV_TAIL_HASH perms (r requests) delta
+                        (c (list SEND_MESSAGE MSG_PUZZLE_TO_PUZZLE b a) conds))
+                      (x "treasury: bad module request"))
+                  (x "treasury: module lacks vault permission"))
+              (if (= kind REQ_SUPPLY)
+                  (if (logand perms PERM_SUPPLY)
+                      (if (all (= (strlen a) 32) (not (= b 0)))
+                          (relay GOV_TAIL_HASH perms (r requests) (+ delta b)
+                            (c (supply_message GOV_TAIL_HASH a b) conds))
+                          (x "treasury: bad module request"))
+                      (x "treasury: module lacks supply permission"))
+                  (x "treasury: bad module request"))))
+        (list delta conds))
+  )
+
+  (defun module_relay (MOD_HASH (@ PARAMS (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS)) MODULES QUORUM_BPS SUPPLY_LOG
+                       module_id module_inner_ph requests now_h)
+    (assign
+      perms (module_perms MODULES module_id)
+      (delta conds) (relay GOV_TAIL_HASH perms requests 0 ())
+      (new_log time_conds) (maybe_log_update SUPPLY_LOG delta now_h MAX_LOCK_BLOCKS)
+      (if requests
+          (c (list ASSERT_MY_AMOUNT 1)
+            (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE (module_message requests)
+                     (singleton_puzzle_hash module_id module_inner_ph))
+              (c (list CREATE_COIN (self_inner_ph MOD_HASH (sha256tree PARAMS) MODULES QUORUM_BPS new_log) 1 (list TREASURY_ID))
+                 (merge_lists time_conds conds))))
+          (x "treasury: bad module request"))
+    )
+  )
+
+  ; ------------------------------------------------------------ dispatch
+
+  (if (not (valid_quorum_bps QUORUM_BPS))
+      (x "treasury: bad quorum_bps")
+      (if (l (f SUPPLY_LOG))
+          (if (= action ACTION_EXECUTE)
+              (assign (proposal_id proposer_ph voting_start voting_end yes no abstain payload now_h) args
+                (governance_execute MOD_HASH PARAMS MODULES QUORUM_BPS SUPPLY_LOG
+                                    proposal_id proposer_ph voting_start voting_end yes no abstain payload now_h))
+              (if (= action ACTION_MODULE)
+                  (assign (module_id module_inner_ph requests now_h) args
+                    (module_relay MOD_HASH PARAMS MODULES QUORUM_BPS SUPPLY_LOG module_id module_inner_ph requests now_h))
+                  (if (= action ACTION_BOOTSTRAP)
+                      (x "treasury: bootstrap unavailable")
+                      (if (= action ACTION_REJECT)
+                          (assign (proposal_id proposer_ph voting_start voting_end yes no abstain exec_hash) args
+                            (governance_reject MOD_HASH PARAMS MODULES QUORUM_BPS SUPPLY_LOG
+                                               proposal_id proposer_ph voting_start voting_end yes no abstain exec_hash))
+                          (x "treasury: unknown action")))))
+          ; genesis-pending: only the precommitted bootstrap payload may run
+          (if (= action ACTION_BOOTSTRAP)
+              (if (= (sha256tree (f args)) (f SUPPLY_LOG))
+                  (run_payload MOD_HASH PARAMS (sha256tree PARAMS) MODULES QUORUM_BPS (list (list 0 0 0)) (f args) (f (r args)))
+                  (x "treasury: bootstrap unavailable"))
+              (x "treasury: awaiting genesis"))))
+)

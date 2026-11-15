@@ -1,0 +1,60 @@
+; lockup_lib.clib
+; Vote logic shared by dao_vote_lockup (token-weighted) and dao_member_lockup (one member,
+; one vote). Both modules use the curry shape (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY
+; ACTIVE_VOTES), so dao_proposal can rebuild either one's coin ID with
+; lockup_inner_puzzle_hash. They differ only in how a coin may LEAVE the lockup.
+; Requires condition_codes.clib and dao_lib.clib to be included first.
+(
+  (defconstant MSG_VOTE_MODE 0x3a)   ; 0b111010: sender coin id -> receiver puzzle hash
+
+  (defun has_voted (proposal_id votes)
+    (if votes
+        (if (= proposal_id (f (f votes))) 1 (has_voted proposal_id (r votes)))
+        ()
+    )
+  )
+
+  ; Keep only entries whose voting window is still open after PRUNE_HEIGHT.
+  (defun prune (votes prune_height)
+    (if votes
+        (if (> (r (f votes)) prune_height)
+            (c (f votes) (prune (r votes) prune_height))
+            (prune (r votes) prune_height)
+        )
+        ()
+    )
+  )
+
+  (defun max_end (votes acc)
+    (if votes (max_end (r votes) (max2 (r (f votes)) acc)) acc)
+  )
+
+  ; Vote action: args = (proposal_id proposal_inner_ph choice voting_end prune_height my_amount)
+  (defun lockup_vote (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES args)
+    (assign
+      (proposal_id proposal_inner_ph choice voting_end prune_height my_amount) args
+      vote_msg (sha256tree (list proposal_id choice voting_end))
+      new_votes (c (c proposal_id voting_end) (prune ACTIVE_VOTES prune_height))
+      new_inner_ph (lockup_inner_puzzle_hash MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY (sha256tree new_votes))
+      min_height (max2 prune_height (- voting_end MAX_LOCK_BLOCKS))
+      (if (all (= (strlen proposal_id) 32)
+               (= (strlen proposal_inner_ph) 32)
+               (any (= choice 0) (= choice 1) (= choice 2))
+               (= (+ 0 voting_end) voting_end)
+               (= (+ 0 prune_height) prune_height)
+               (> voting_end 0)
+               (not (> 0 prune_height))
+               (> my_amount 0)
+               (not (has_voted proposal_id ACTIVE_VOTES)))
+          (list
+            (list AGG_SIG_ME OWNER_PUBKEY (sha256 "chia-dao-v1-vote" vote_msg prune_height))
+            (list ASSERT_MY_AMOUNT my_amount)
+            (list ASSERT_HEIGHT_ABSOLUTE min_height)
+            (list SEND_MESSAGE MSG_VOTE_MODE vote_msg (singleton_puzzle_hash proposal_id proposal_inner_ph))
+            (list CREATE_COIN new_inner_ph my_amount)
+          )
+          (x "lockup: invalid vote")
+      )
+    )
+  )
+)

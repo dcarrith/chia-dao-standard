@@ -1,0 +1,73 @@
+; dao_vote_lockup.clsp
+; ===========================================================================
+; Governance-token vote lockup. This is a CAT2 *inner* puzzle.
+;
+; A holder locks governance CATs by sending them to:
+;     CAT(GOV_TAIL, dao_vote_lockup(MOD_HASH, MAX_LOCK_BLOCKS, OWNER_PUBKEY, ()))
+; Locking is an ordinary CAT transfer, so no special puzzle is needed for it.
+;
+; Why this is safe:
+;  * Votes are CHIP-25 messages, mode 0x3a (sender = full coin ID, receiver = puzzle hash).
+;    The proposal rebuilds this coin's ID on-chain with `coinid` from
+;    (parent, CAT(lockup(...)), amount). So a vote's weight is the coin's real CAT amount,
+;    and a vote can be neither forged nor counted twice.
+;  * The receiver is pinned to singleton_puzzle_hash(proposal_id, proposal_inner_ph). Only
+;    the live coin of that one singleton lineage can receive the vote, so a mempool
+;    observer can't redirect it to a junk coin (vote suppression). The signature still
+;    covers ONLY (proposal_id, choice, voting_end, prune_height), not the proposal's
+;    current coin. That lets an aggregator re-base signed votes onto the newest proposal
+;    coin without anyone re-signing, which defuses proposal-coin contention.
+;  * ACTIVE_VOTES holds (proposal_id . voting_end_height) pairs. The coin can't vote on the
+;    same proposal twice, and it can't leave the lockup until every voting window it joined
+;    has closed (`exit` asserts ASSERT_HEIGHT_ABSOLUTE max_end). Moving tokens to a second
+;    lockup to vote again is impossible while any window is still open.
+;  * voting_end is NOT trusted from the voter. It is part of the signed message, and the
+;    proposal checks it against its own curried VOTING_END.
+;  * MAX_LOCK_BLOCKS caps how far ahead a voting_end may be: ASSERT_HEIGHT_ABSOLUTE
+;    (voting_end - MAX_LOCK_BLOCKS). A fake proposal with an absurd end height therefore
+;    can't freeze a voter's tokens forever. (The legacy Chia DAO had this problem.)
+;  * Pruning: entries whose window has closed (end <= prune_height) are dropped, and
+;    ASSERT_HEIGHT_ABSOLUTE prune_height proves it. A pruned proposal no longer accepts
+;    votes (it asserts height < VOTING_END), so pruning can't enable a re-vote.
+;  * ASSERT_MY_AMOUNT stops a CAT-ring spend from under-reporting this coin's amount and
+;    leaking the difference to another coin in the ring.
+;  * All signatures are AGG_SIG_ME, so they are bound to this coin ID and the genesis
+;    challenge. Signed payloads use a non-tree-hash domain prefix, so a vote signature can
+;    never authorize an exit and vice versa.
+;
+; Curried:
+;   MOD_HASH         - tree hash of this uncurried module (for self-recreation)
+;   MAX_LOCK_BLOCKS  - max blocks between "now" and a proposal's voting_end
+;   OWNER_PUBKEY     - 48-byte BLS G1 key that controls votes and exits
+;   ACTIVE_VOTES     - list of (proposal_id . voting_end_height)
+;
+; Solution:
+;   (1 proposal_id proposal_inner_ph choice voting_end prune_height my_amount)  ; vote
+;   (2 delegated_puzzle delegated_solution)                                     ; exit
+;   choice: 0 = NO, 1 = YES, 2 = ABSTAIN (abstain counts toward quorum only)
+;   proposal_inner_ph is unsigned routing data (the proposal's current inner puzzle hash)
+; ===========================================================================
+(mod (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES action args)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+  (include lockup_lib.clib)   ; MSG_VOTE_MODE, has_voted, prune, max_end, lockup_vote
+
+  (defconstant ACTION_VOTE 1)
+  (defconstant ACTION_EXIT 2)
+
+  (defun exit_lockup (OWNER_PUBKEY ACTIVE_VOTES delegated_puzzle delegated_solution)
+    (c (list ASSERT_HEIGHT_ABSOLUTE (+ 0 (max_end ACTIVE_VOTES 0)))
+       (c (list AGG_SIG_ME OWNER_PUBKEY (sha256 "chia-dao-v1-exit" (sha256tree delegated_puzzle)))
+          (a delegated_puzzle delegated_solution)))
+  )
+
+  (if (= action ACTION_VOTE)
+      (lockup_vote MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES args)
+      (if (= action ACTION_EXIT)
+          (exit_lockup OWNER_PUBKEY ACTIVE_VOTES (f args) (f (r args)))
+          (x "lockup: unknown action")
+      )
+  )
+)

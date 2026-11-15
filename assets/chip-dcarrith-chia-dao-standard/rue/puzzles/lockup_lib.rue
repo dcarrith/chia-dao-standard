@@ -1,0 +1,110 @@
+// lockup_lib.rue
+// ===========================================================================
+// Vote logic shared by dao_vote_lockup (token-weighted) and dao_member_lockup
+// (one-member-one-vote). Both modules use the curry shape:
+//   (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES)
+// so dao_proposal can rebuild either one's coin ID with lockup_inner_puzzle_hash.
+// Migrated from puzzles/opus/include/lockup_lib.clib.
+// ===========================================================================
+
+import dao_lib::*;
+
+// Pair `(proposal_id . voting_end_height)` stored in `ACTIVE_VOTES`.
+export struct ActiveVote {
+    proposal_id: Bytes32,
+    ...voting_end: Int,
+}
+
+// Solution arguments for Action 1 (Vote).
+export struct VoteArgs {
+    proposal_id: Bytes32,
+    proposal_inner_ph: Bytes32,
+    choice: Int,
+    voting_end: Int,
+    prune_height: Int,
+    my_amount: Int,
+}
+
+export fn has_voted(proposal_id: Bytes32, votes: List<ActiveVote>) -> Bool {
+    if votes is nil {
+        return false;
+    }
+    if proposal_id == votes.first.proposal_id {
+        true
+    } else {
+        has_voted(proposal_id, votes.rest)
+    }
+}
+
+// Keep only entries whose voting window is still open after `prune_height`.
+export fn prune(votes: List<ActiveVote>, prune_height: Int) -> List<ActiveVote> {
+    if votes is nil {
+        return nil;
+    }
+    if votes.first.voting_end > prune_height {
+        [votes.first, ...prune(votes.rest, prune_height)]
+    } else {
+        prune(votes.rest, prune_height)
+    }
+}
+
+export fn max_end(votes: List<ActiveVote>, acc: Int) -> Int {
+    if votes is nil {
+        return acc;
+    }
+    max_end(votes.rest, max2(votes.first.voting_end, acc))
+}
+
+// Execute a vote action from either `dao_vote_lockup` or `dao_member_lockup`.
+export fn lockup_vote(
+    mod_hash: Bytes32,
+    max_lock_blocks: Int,
+    owner_pubkey: PublicKey,
+    active_votes: List<ActiveVote>,
+    args: VoteArgs,
+) -> List<CatInnerCondition> {
+    let vote_msg = tree_hash([args.proposal_id, args.choice, args.voting_end]);
+    let new_votes: List<ActiveVote> = [
+        ActiveVote { proposal_id: args.proposal_id, voting_end: args.voting_end },
+        ...prune(active_votes, args.prune_height),
+    ];
+    let new_inner_ph = lockup_inner_puzzle_hash(
+        mod_hash,
+        max_lock_blocks,
+        owner_pubkey,
+        tree_hash(new_votes),
+    );
+    let min_height = max2(args.prune_height, args.voting_end - max_lock_blocks);
+
+    let valid = ((args.proposal_id as Bytes).length == 32)
+        && ((args.proposal_inner_ph as Bytes).length == 32)
+        && ((args.choice == 0) | (args.choice == 1) | (args.choice == 2))
+        && is_canonical_int(args.voting_end)
+        && is_canonical_int(args.prune_height)
+        && (args.voting_end > 0)
+        && !(0 > args.prune_height)
+        && (args.my_amount > 0)
+        && !has_voted(args.proposal_id, active_votes);
+
+    if !valid {
+        raise "lockup: invalid vote";
+    }
+
+    [
+        AggSigMe {
+            public_key: owner_pubkey,
+            message: sha256("chia-dao-v1-vote" + vote_msg + (args.prune_height as Bytes)),
+        },
+        AssertMyAmount { amount: args.my_amount },
+        AssertHeightAbsolute { height: min_height },
+        SendMessage {
+            mode: MSG_VOTE_MODE,
+            message: vote_msg,
+            receiver: [singleton_puzzle_hash(args.proposal_id, args.proposal_inner_ph)],
+        },
+        CreateCoin {
+            puzzle_hash: new_inner_ph,
+            amount: args.my_amount,
+        },
+    ]
+}

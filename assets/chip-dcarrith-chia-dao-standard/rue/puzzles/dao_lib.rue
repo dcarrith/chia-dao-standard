@@ -1,0 +1,150 @@
+// dao_lib.rue
+// ===========================================================================
+// Shared tree-hash, curry-hash, and puzzle-hash derivation helpers for the
+// chia-dao-v1 (CHIP-dcarrith-chia-dao-standard) Rue puzzle suite.
+//
+// Migrated from puzzles/opus/include/dao_lib.clib and condition_codes.clib.
+// Every cross-puzzle authentication in this suite works by recomputing the
+// counterparty's puzzle hash on-chain from its curried arguments, then binding
+// a CHIP-0025 message to it.
+// ===========================================================================
+
+// Canonical mainnet/testnet11 mod hashes (verified against chia_puzzles src/programs.rs)
+export inline const SINGLETON_MOD_HASH: Bytes32 = 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f;
+export inline const SINGLETON_LAUNCHER_HASH: Bytes32 = 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9;
+export inline const CAT_MOD_HASH: Bytes32 = 0x37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a;
+
+export inline const SINGLETON_MOD_HASH_HASH: Bytes32 = tree_hash_atom(SINGLETON_MOD_HASH);
+export inline const SINGLETON_LAUNCHER_HASH_HASH: Bytes32 = tree_hash_atom(SINGLETON_LAUNCHER_HASH);
+export inline const CAT_MOD_HASH_HASH: Bytes32 = tree_hash_atom(CAT_MOD_HASH);
+export inline const H_NIL: Bytes32 = tree_hash_atom(nil);
+
+// CHIP-0025 message modes: 0b00SSSRRR (sender bits high, receiver bits low)
+// Per side: 0b100 parent, 0b010 puzzle hash, 0b001 amount, 0b111 full coin id.
+export inline const MSG_COIN_TO_COIN: Int = SENDER_COIN | RECEIVER_COIN;                           // 0x3f
+export inline const MSG_PUZZLE_TO_COIN: Int = SENDER_PUZZLE | RECEIVER_COIN;                       // 0x17
+export inline const MSG_PUZZLE_TO_PUZZLE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE;                   // 0x12
+export inline const MSG_SUPPLY_MODE: Int = SENDER_PUZZLE | SENDER_AMOUNT | RECEIVER_PUZZLE;        // 0x1a
+export inline const MSG_VOTE_MODE: Int = SENDER_COIN | RECEIVER_PUZZLE;                            // 0x3a
+export inline const MSG_REJECT_MODE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE | RECEIVER_AMOUNT;      // 0x13
+
+// Singleton v1.1 melt magic & CAT2 TAIL-reveal magic amount (-113)
+export inline const SINGLETON_MELT_AMOUNT: Int = -113;
+export inline const CAT_TAIL_MAGIC: Int = -113;
+export inline const BPS_DENOMINATOR: Int = 10000;
+
+// Shared DAO governance parameters curried identically into dao_treasury and dao_proposal
+export struct DaoParams {
+    treasury_id: Bytes32,
+    proposal_mod_hash: Bytes32,
+    lockup_mod_hash: Bytes32,
+    gov_tail_hash: Bytes32,
+    max_lock_blocks: Int,
+    vault_ph: Bytes32,
+    guardian_id: Bytes32 | nil,
+    guardian_sunset: Int,
+    quorum: Int,
+    pass_bps: Int,
+    min_review_blocks: Int,
+    min_voting_blocks: Int,
+    timelock_seconds: Int,
+    execution_window_seconds: Int,
+    proposal_bond: Int,
+}
+
+// Custom CAT2 condition `(51 () -113 tail_reveal tail_solution)` stripped by the CAT layer
+export struct RunTailCondition {
+    opcode = CREATE_COIN,
+    puzzle_hash = nil,
+    amount = -113,
+    tail_reveal: Any,
+    tail_solution: Any,
+}
+
+export type CatInnerCondition = Condition | RunTailCondition;
+
+// singleton_top_layer_v1_1 full puzzle hash for `launcher_id` wrapping `inner_ph`.
+// SINGLETON_STRUCT = (SINGLETON_MOD_HASH . (launcher_id . SINGLETON_LAUNCHER_HASH))
+export fn singleton_puzzle_hash(launcher_id: Bytes32, inner_ph: Bytes32) -> Bytes32 {
+    let singleton_struct_hash = tree_hash_pair(
+        SINGLETON_MOD_HASH_HASH,
+        tree_hash_pair(tree_hash_atom(launcher_id), SINGLETON_LAUNCHER_HASH_HASH),
+    );
+    curry_tree_hash(SINGLETON_MOD_HASH, [singleton_struct_hash, inner_ph])
+}
+
+// CAT2 full puzzle hash for `tail_hash` wrapping `inner_ph`.
+export fn cat_puzzle_hash(tail_hash: Bytes32, inner_ph: Bytes32) -> Bytes32 {
+    curry_tree_hash(CAT_MOD_HASH, [CAT_MOD_HASH_HASH, tree_hash_atom(tail_hash), inner_ph])
+}
+
+// dao_vote_lockup / dao_member_lockup curried as (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES).
+// `active_votes_hash` is passed already tree-hashed so the verifier never needs the full list.
+export fn lockup_inner_puzzle_hash(
+    lockup_mod_hash: Bytes32,
+    max_lock_blocks: Int,
+    owner_pubkey: PublicKey,
+    active_votes_hash: Bytes32,
+) -> Bytes32 {
+    curry_tree_hash(
+        lockup_mod_hash,
+        [
+            tree_hash_atom(lockup_mod_hash),
+            tree_hash_atom(max_lock_blocks as Bytes),
+            tree_hash_atom(owner_pubkey as Bytes),
+            active_votes_hash,
+        ],
+    )
+}
+
+// dao_proposal curried as
+// (PARAMS PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END STATE YES NO ABSTAIN).
+export fn proposal_inner_puzzle_hash(
+    proposal_mod_hash: Bytes32,
+    params_hash: Bytes32,
+    proposal_id: Bytes32,
+    proposer_ph: Bytes32,
+    exec_hash: Bytes32,
+    voting_start: Int,
+    voting_end: Int,
+    state: Int,
+    yes: Int,
+    no: Int,
+    abstain: Int,
+) -> Bytes32 {
+    curry_tree_hash(
+        proposal_mod_hash,
+        [
+            params_hash,
+            tree_hash_atom(proposal_id),
+            tree_hash_atom(proposer_ph),
+            tree_hash_atom(exec_hash),
+            tree_hash_atom(voting_start as Bytes),
+            tree_hash_atom(voting_end as Bytes),
+            tree_hash_atom(state as Bytes),
+            tree_hash_atom(yes as Bytes),
+            tree_hash_atom(no as Bytes),
+            tree_hash_atom(abstain as Bytes),
+        ],
+    )
+}
+
+// dao_mint_eve curried as (OUTPUTS).
+export inline fn mint_eve_puzzle_hash(mint_eve_mod_hash: Bytes32, outputs: Any) -> Bytes32 {
+    curry_tree_hash(mint_eve_mod_hash, [tree_hash(outputs)])
+}
+
+// Domain-separated message a treasury module sends to the treasury for a batch of requests.
+export inline fn module_message(requests: Any) -> Bytes32 {
+    sha256("chia-dao-v1-module" + tree_hash(requests))
+}
+
+// Numeric maximum of two integers.
+export inline fn max2(a: Int, b: Int) -> Int {
+    if a > b { a } else { b }
+}
+
+// Assert minimal canonical CLVM integer encoding (`(= (+ 0 x) x)`).
+export inline fn is_canonical_int(x: Int) -> Bool {
+    (0 + x) == x
+}

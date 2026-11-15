@@ -1,0 +1,77 @@
+// dao_member_lockup.rue
+// ===========================================================================
+// One-member-one-vote (1p1v) soulbound membership lockup. This is a CAT2
+// *inner* puzzle for a membership token issued through `dao_registry`
+// (`dao_gov_tail` with `EVE_PARENT_PH = nil`).
+//
+// Uses the identical curry shape as `dao_vote_lockup`:
+//   (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES)
+// so `dao_proposal` counts membership votes with zero changes.
+//
+// Differences from `dao_vote_lockup`:
+//   * No exit path: membership coins cannot be transferred, split, merged, or sold.
+//   * Action 2 (revoke): melts the coin by emitting the CAT2 TAIL-reveal magic
+//     condition (`CREATE_COIN nil -113 tail_reveal tail_solution`). `dao_gov_tail`
+//     then requires a treasury supply message of -1 addressed to this coin's
+//     exact puzzle hash (relayed from `dao_registry`).
+//
+// Migrated from puzzles/opus/dao_member_lockup.clsp.
+// Curried:  MOD_HASH  MAX_LOCK_BLOCKS  OWNER_PUBKEY  ACTIVE_VOTES
+// Solution: (action args)
+// ===========================================================================
+
+import dao_lib::*;
+import lockup_lib::*;
+
+inline const ACTION_VOTE: Int = 1;
+inline const ACTION_REVOKE: Int = 2;
+
+export struct RevokeArgs {
+    tail_reveal: Any,
+    tail_solution: Any,
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    max_lock_blocks: Int,
+    owner_pubkey: PublicKey,
+    active_votes: List<ActiveVote>,
+    action: Int,
+    args: Any,
+) -> List<CatInnerCondition> {
+    if action == ACTION_VOTE {
+        return lockup_vote(
+            mod_hash,
+            max_lock_blocks,
+            owner_pubkey,
+            active_votes,
+            unchecked_cast::<VoteArgs>(args),
+        );
+    }
+
+    if action == ACTION_REVOKE {
+        let rev = unchecked_cast::<RevokeArgs>(args);
+        return [
+            RunTailCondition {
+                tail_reveal: rev.tail_reveal,
+                tail_solution: rev.tail_solution,
+            },
+        ];
+    }
+
+    raise "member_lockup: unknown action";
+}
+
+test fn test_member_lockup_revoke() {
+    let mod_hash = sha256("dao_member_lockup");
+    let pk = 0x97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb as PublicKey;
+    let conds = main(
+        mod_hash,
+        1000,
+        pk,
+        nil,
+        2,
+        RevokeArgs { tail_reveal: "tail", tail_solution: "sol" },
+    );
+    assert !(conds is nil);
+}

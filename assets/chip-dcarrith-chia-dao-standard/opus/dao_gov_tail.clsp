@@ -1,0 +1,60 @@
+; dao_gov_tail.clsp
+; ===========================================================================
+; CAT2 TAIL for a DAO governance or membership token whose supply is controlled by the DAO.
+;
+; The treasury singleton records the token's total supply in SUPPLY_LOG and uses it for
+; relative (percentage-of-supply) quorum. That only works if NOTHING can change the supply
+; without the treasury knowing. This TAIL enforces it. There is no genesis or issuer path:
+; even the initial supply is minted by the treasury's one-time bootstrap payload.
+;
+;   1. Every mint or melt needs a supply message from the treasury singleton:
+;          RECEIVE_MESSAGE 0x1a sha256("chia-dao-v1-supply" supply_change) (treasury_ph 1)
+;      The treasury emits it only for a supply_op in a passed governance payload, the genesis
+;      payload, or a module with the supply permission (e.g. dao_registry), and logs the
+;      change in the same spend. Mode 0x1a is reserved for this purpose, and the treasury
+;      refuses to emit it from payload conditions, so accounting can't be bypassed.
+;          supply_change = (parent_is_cat ? 0 : my_amount) + extra_delta
+;      CAT2 ring math: outputs = inputs + extra_delta, so for an eve coin the whole output is
+;      new supply. A continuing CAT coin changes the supply only by extra_delta.
+;
+;   2. Fake-eve defence (EVE_PARENT_PH != ()). parent_is_cat is only PROVEN when it is true:
+;      a real CAT coin can omit its lineage proof and pretend to be an eve. The TAIL would
+;      then count its existing balance as new supply and the log would drift. So an eve coin
+;      must prove that its parent is a bare XCH coin at EVE_PARENT_PH (normally VAULT_PH,
+;      never a CAT). A mint is then funded by a treasury-authorized vault payout, and no
+;      existing CAT coin can pass as an eve.
+;      Membership tokens (dao_member_lockup) set EVE_PARENT_PH = (): a member coin can never
+;      leave its lockup, so it can never sit at a mint's eve puzzle hash, and a melt
+;      claimed as an eve computes supply_change = 1 - 1 = 0, which is refused.
+;
+; Curried:  TREASURY_ID  EVE_PARENT_PH
+; TAIL args (from cat_v2): Truths parent_is_cat lineage_proof delta inner_conditions tail_solution
+; tail_solution: (treasury_inner_ph vault_parent_id vault_amount)
+;   vault_* are only needed for an eve mint when EVE_PARENT_PH is set; otherwise pass ().
+; ===========================================================================
+(mod (TREASURY_ID EVE_PARENT_PH Truths parent_is_cat lineage_proof delta inner_conditions tail_solution)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  (assign
+    my_coin_info (r (r Truths))              ; (parent puzzle_hash amount)
+    my_parent (f my_coin_info)
+    my_amount (f (r (r my_coin_info)))
+    (treasury_inner_ph vault_parent_id vault_amount) tail_solution
+    supply_change (+ (if parent_is_cat 0 my_amount) delta)
+    (if (if supply_change
+            (if parent_is_cat
+                1
+                (if EVE_PARENT_PH
+                    (if (= (strlen EVE_PARENT_PH) 32)
+                        (= my_parent (coinid vault_parent_id EVE_PARENT_PH vault_amount))
+                        (x "gov_tail: bad eve_parent_ph"))
+                    1))
+            ())
+        (list (list RECEIVE_MESSAGE MSG_SUPPLY_MODE (sha256 "chia-dao-v1-supply" supply_change)
+                    (singleton_puzzle_hash TREASURY_ID treasury_inner_ph) 1))
+        (x "gov_tail: unauthorized supply change"))
+  )
+)

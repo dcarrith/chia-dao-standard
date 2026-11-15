@@ -1,0 +1,77 @@
+// dao_vault_payout.rue
+// ===========================================================================
+// Canonical delegated puzzle that a p2_dao_vault coin runs when the treasury
+// authorizes a payout. It pays a fixed list of outputs and returns ALL
+// remaining value to `change_ph` (normally `VAULT_PH`). The executor cannot
+// skim value: `my_amount` is asserted and the change is computed on-chain.
+//
+// Migrated from puzzles/opus/dao_vault_payout.clsp.
+// Curried:  CHANGE_PH  PAYMENTS = ((puzzle_hash amount memos) ...)
+// Solution: (my_amount)
+// ===========================================================================
+
+export struct PayoutSpec {
+    puzzle_hash: Bytes32,
+    amount: Int,
+    memos: Any,
+}
+
+struct PayAccumulator {
+    total: Int,
+    conds: List<Condition>,
+}
+
+fn pay(
+    payments: List<PayoutSpec>,
+    total: Int,
+    conds: List<Condition>,
+) -> PayAccumulator {
+    if payments is nil {
+        return PayAccumulator { total, conds };
+    }
+
+    let item = payments.first;
+    if !(item.amount > 0) {
+        raise "payout: non-positive amount";
+    }
+
+    let created = CreateCoin {
+        puzzle_hash: item.puzzle_hash,
+        amount: item.amount,
+        memos: if item.memos is nil { nil } else { Memos { value: item.memos } },
+    };
+
+    pay(payments.rest, total + item.amount, [created, ...conds])
+}
+
+export fn main(
+    change_ph: Bytes32,
+    payments: List<PayoutSpec>,
+    my_amount: Int,
+) -> List<Condition> {
+    let acc = pay(payments, 0, nil);
+    let change = my_amount - acc.total;
+
+    if !(change > -1) {
+        raise "payout: insufficient funds in coin";
+    }
+
+    let outputs: List<Condition> = if change != 0 {
+        [CreateCoin { puzzle_hash: change_ph, amount: change }, ...acc.conds]
+    } else {
+        acc.conds
+    };
+
+    [AssertMyAmount { amount: my_amount }, ...outputs]
+}
+
+test fn test_vault_payout_with_change() {
+    let vault_ph = sha256("vault_ph");
+    let grantee_ph = sha256("grantee_ph");
+    let conds = main(
+        vault_ph,
+        [PayoutSpec { puzzle_hash: grantee_ph, amount: 750, memos: nil }],
+        1000,
+    );
+    assert !(conds is nil);
+}

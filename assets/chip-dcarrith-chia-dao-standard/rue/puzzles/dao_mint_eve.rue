@@ -1,0 +1,64 @@
+// dao_mint_eve.rue
+// ===========================================================================
+// Permissionless issuance eve puzzle. This is a CAT2 *inner* puzzle for the
+// eve coin of a dao_gov_tail mint: a governance supply_op, or a dao_registry
+// enroll/reenroll batch (both relayed by the treasury as a supply message).
+//
+// Migrated from puzzles/opus/dao_mint_eve.clsp.
+// Curried:  OUTPUTS = ((inner_puzzle_hash amount memos) ...)   amount > 0
+// Solution: (tail_reveal tail_solution)
+// ===========================================================================
+
+import dao_lib::*;
+
+export struct MintOutput {
+    inner_puzzle_hash: Bytes32,
+    amount: Int,
+    memos: Any,
+}
+
+fn create_outputs(
+    outputs: List<MintOutput>,
+    tail_reveal: Any,
+    tail_solution: Any,
+) -> List<CatInnerCondition> {
+    if outputs is nil {
+        return [
+            RunTailCondition {
+                tail_reveal,
+                tail_solution,
+            },
+        ];
+    }
+
+    let first = outputs.first;
+    if !(first.amount > 0) {
+        raise "mint_eve: non-positive amount";
+    }
+
+    let coin_cond = CreateCoin {
+        puzzle_hash: first.inner_puzzle_hash,
+        amount: first.amount,
+        memos: if first.memos is nil { nil } else { Memos { value: first.memos } },
+    };
+
+    [coin_cond, ...create_outputs(outputs.rest, tail_reveal, tail_solution)]
+}
+
+export fn main(
+    outputs: List<MintOutput>,
+    tail_reveal: Any,
+    tail_solution: Any,
+) -> List<CatInnerCondition> {
+    create_outputs(outputs, tail_reveal, tail_solution)
+}
+
+test fn test_mint_eve_outputs() {
+    let recipient = sha256("recipient_lockup");
+    let conds = main(
+        [MintOutput { inner_puzzle_hash: recipient, amount: 1, memos: nil }],
+        "tail_program",
+        "tail_solution",
+    );
+    assert !(conds is nil);
+}

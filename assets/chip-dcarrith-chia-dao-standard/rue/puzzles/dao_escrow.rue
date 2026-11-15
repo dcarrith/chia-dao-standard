@@ -1,0 +1,294 @@
+// dao_escrow.rue
+// ===========================================================================
+// One-sided DAO escrow: funds committed to a beneficiary that are released on
+// a fixed schedule of tranches. Each tranche unlocks at a time, on a milestone
+// approval, or both. Until a tranche is released the DAO can claw it back with
+// a passed proposal. One puzzle covers XCH, CAT2, and NFT1.
+//
+// STATE IS THE COIN AMOUNT: the puzzle hash never changes while funds are
+// released, giving the escrow a stable identity. Intermediate states prove
+// lineage (`parent_check`) so decoy suffix coins cannot intercept mode-0x12
+// messages.
+//
+// Migrated from puzzles/opus/dao_escrow.clsp.
+// Curried:  MOD_HASH  CONFIG  SCHEDULE
+// Solution: (my_amount action args)
+// ===========================================================================
+
+import dao_lib::*;
+
+inline const ACT_RELEASE: Int = 1;
+inline const ACT_CANCEL: Int = 2;
+inline const ACT_EXPIRE: Int = 3;
+
+export struct EscrowConfig {
+    nonce: Bytes,
+    treasury_id: Bytes32,
+    arbiter_id: Bytes32 | nil,
+    beneficiary_ph: Bytes32,
+    refund_ph: Bytes32,
+    expiry: Int,
+}
+
+export struct Tranche {
+    unlock_seconds: Int,
+    amount: Int,
+    needs_approval: Bool,
+}
+
+export struct EscrowLineage {
+    parent_parent_id: Bytes32,
+    my_outer_ph: Bytes32,
+}
+
+export struct MilestoneReleaseArgs {
+    approver_id: Bytes32,
+    approver_inner_ph: Bytes32,
+    mode: Int,
+    ...lineage: EscrowLineage | nil,
+}
+
+export struct CancelArgs {
+    treasury_inner_ph: Bytes32,
+    mode: Int,
+    ...lineage: EscrowLineage | nil,
+}
+
+struct LocatedScheduleState {
+    idx: Int,
+    prev_amount: Int,
+    ...suffix: List<Tranche>,
+}
+
+fn self_inner_ph(
+    mod_hash: Bytes32,
+    config: EscrowConfig,
+    schedule: List<Tranche>,
+) -> Bytes32 {
+    curry_tree_hash(
+        mod_hash,
+        [tree_hash_atom(mod_hash), tree_hash(config), tree_hash(schedule)],
+    )
+}
+
+fn schedule_total(expiry: Int, schedule: List<Tranche>) -> Int {
+    if schedule is nil {
+        return 0;
+    }
+    let t = schedule.first;
+    let valid = (t.amount > 0) && (t.unlock_seconds > -1) && (expiry > t.unlock_seconds);
+    if !valid {
+        raise "escrow: bad tranche";
+    }
+    t.amount + schedule_total(expiry, schedule.rest)
+}
+
+fn locate(
+    schedule: List<Tranche>,
+    remaining: Int,
+    idx: Int,
+    prev_amount: Int,
+    my_amount: Int,
+) -> LocatedScheduleState {
+    if schedule is nil {
+        raise "escrow: amount matches no schedule state";
+    }
+    if remaining == my_amount {
+        return LocatedScheduleState { idx, prev_amount, suffix: schedule };
+    }
+    let t = schedule.first;
+    locate(schedule.rest, remaining - t.amount, idx + 1, t.amount, my_amount)
+}
+
+fn parent_check(
+    prev_amount: Int,
+    my_amount: Int,
+    lineage: EscrowLineage | nil,
+) -> List<Condition> {
+    if prev_amount != 0 {
+        let lin = unchecked_cast::<EscrowLineage>(lineage);
+        return [
+            AssertMyPuzzleHash { puzzle_hash: lin.my_outer_ph },
+            AssertMyParentId {
+                parent_id: coinid(lin.parent_parent_id, lin.my_outer_ph, my_amount + prev_amount),
+            },
+        ];
+    }
+    nil
+}
+
+fn receive_escrow_msg(mode: Int, msg: Bytes32, sender_ph: Bytes32) -> Condition {
+    if (mode == MSG_PUZZLE_TO_PUZZLE) || (mode == MSG_PUZZLE_TO_COIN) {
+        return ReceiveMessage {
+            mode,
+            message: msg,
+            sender: [sender_ph],
+        };
+    }
+    raise "escrow: bad message mode";
+}
+
+fn approval(
+    treasury_id: Bytes32,
+    arbiter_id: Bytes32 | nil,
+    approver_id: Bytes32,
+    approver_inner_ph: Bytes32,
+    mode: Int,
+    idx: Int,
+) -> Condition {
+    let is_treasury = approver_id == treasury_id;
+    let is_arbiter = if arbiter_id is Bytes32 { approver_id == arbiter_id } else { false };
+    if !(is_treasury || is_arbiter) {
+        raise "escrow: approver is not the arbiter or the treasury";
+    }
+    receive_escrow_msg(
+        mode,
+        sha256("chia-dao-v1-escrow-release" + tree_hash_atom(idx as Bytes)),
+        singleton_puzzle_hash(approver_id, approver_inner_ph),
+    )
+}
+
+fn release(
+    mod_hash: Bytes32,
+    config: EscrowConfig,
+    schedule: List<Tranche>,
+    my_amount: Int,
+    args: Any,
+    state: LocatedScheduleState,
+) -> List<Condition> {
+    if state.suffix is nil {
+        raise "escrow: amount matches no schedule state";
+    }
+    let current = state.suffix.first;
+    let remainder = my_amount - current.amount;
+
+    let (approval_conds, lineage) = if current.needs_approval {
+        let m_args = unchecked_cast::<MilestoneReleaseArgs>(args);
+        (
+            [
+                approval(
+                    config.treasury_id,
+                    config.arbiter_id,
+                    m_args.approver_id,
+                    m_args.approver_inner_ph,
+                    m_args.mode,
+                    state.idx,
+                ),
+            ],
+            m_args.lineage,
+        )
+    } else {
+        (nil, unchecked_cast::<EscrowLineage | nil>(args))
+    };
+
+    let unlock_conds: List<Condition> = if current.unlock_seconds != 0 {
+        [AssertSecondsAbsolute { seconds: current.unlock_seconds }]
+    } else {
+        nil
+    };
+
+    let remainder_conds: List<Condition> = if remainder != 0 {
+        [
+            CreateCoin {
+                puzzle_hash: self_inner_ph(mod_hash, config, schedule),
+                amount: remainder,
+                memos: Memos { value: [config.treasury_id] },
+            },
+        ]
+    } else {
+        nil
+    };
+
+    [
+        AssertBeforeSecondsAbsolute { seconds: config.expiry },
+        CreateCoin {
+            puzzle_hash: config.beneficiary_ph,
+            amount: current.amount,
+            memos: Memos { value: [config.beneficiary_ph] },
+        },
+        ...merge_list(
+            parent_check(state.prev_amount, my_amount, lineage),
+            merge_list(unlock_conds, merge_list(approval_conds, remainder_conds)),
+        ),
+    ]
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    config: EscrowConfig,
+    schedule: List<Tranche>,
+    my_amount: Int,
+    action: Int,
+    args: Any,
+) -> List<Condition> {
+    let arbiter_ok = (config.arbiter_id is nil) || ((config.arbiter_id as Bytes).length == 32);
+    let valid_cfg = ((config.treasury_id as Bytes).length == 32)
+        && arbiter_ok
+        && ((config.beneficiary_ph as Bytes).length == 32)
+        && ((config.refund_ph as Bytes).length == 32)
+        && is_canonical_int(config.expiry)
+        && (config.expiry > 0);
+    if !valid_cfg {
+        raise "escrow: misconfigured";
+    }
+
+    let refund = CreateCoin {
+        puzzle_hash: config.refund_ph,
+        amount: my_amount,
+        memos: Memos { value: [config.refund_ph] },
+    };
+
+    if action == ACT_EXPIRE {
+        if !(args is nil) {
+            raise "escrow: bad args";
+        }
+        return [
+            AssertMyAmount { amount: my_amount },
+            AssertSecondsAbsolute { seconds: config.expiry },
+            refund,
+        ];
+    }
+
+    let state = locate(schedule, schedule_total(config.expiry, schedule), 0, 0, my_amount);
+
+    if action == ACT_RELEASE {
+        return [
+            AssertMyAmount { amount: my_amount },
+            ...release(mod_hash, config, schedule, my_amount, args, state),
+        ];
+    }
+
+    if action == ACT_CANCEL {
+        let c_args = unchecked_cast::<CancelArgs>(args);
+        return [
+            AssertMyAmount { amount: my_amount },
+            receive_escrow_msg(
+                c_args.mode,
+                sha256("chia-dao-v1-escrow-cancel"),
+                singleton_puzzle_hash(config.treasury_id, c_args.treasury_inner_ph),
+            ),
+            refund,
+            ...parent_check(state.prev_amount, my_amount, c_args.lineage),
+        ];
+    }
+
+    raise "escrow: unknown action";
+}
+
+test fn test_escrow_time_release() {
+    let mod_hash = sha256("dao_escrow");
+    let cfg = EscrowConfig {
+        nonce: "grant-01",
+        treasury_id: sha256("treasury"),
+        arbiter_id: nil,
+        beneficiary_ph: sha256("beneficiary"),
+        refund_ph: sha256("vault"),
+        expiry: 200000,
+    };
+    let sched = [
+        Tranche { unlock_seconds: 100000, amount: 50, needs_approval: false },
+        Tranche { unlock_seconds: 150000, amount: 50, needs_approval: false },
+    ];
+    let conds = main(mod_hash, cfg, sched, 100, 1, nil);
+    assert !(conds is nil);
+}

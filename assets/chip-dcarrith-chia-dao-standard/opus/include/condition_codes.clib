@@ -1,0 +1,56 @@
+; condition_codes.clib
+; Consensus condition opcodes, verified against chia_rs crates/chia-consensus/src/opcodes.rs.
+; NOTE: CHIP-14 ASSERT_BEFORE_* opcodes are 84..87. 86 is ASSERT_BEFORE_HEIGHT_RELATIVE, NOT absolute.
+(
+  (defconstant REMARK 1)
+
+  (defconstant AGG_SIG_UNSAFE 49)
+  (defconstant AGG_SIG_ME 50)
+
+  (defconstant CREATE_COIN 51)
+  (defconstant RESERVE_FEE 52)
+
+  (defconstant ASSERT_CONCURRENT_SPEND 64)
+  (defconstant ASSERT_CONCURRENT_PUZZLE 65)
+
+  ; CHIP-25 message passing
+  (defconstant SEND_MESSAGE 66)
+  (defconstant RECEIVE_MESSAGE 67)
+
+  (defconstant ASSERT_MY_COIN_ID 70)
+  (defconstant ASSERT_MY_PARENT_ID 71)
+  (defconstant ASSERT_MY_PUZZLEHASH 72)
+  (defconstant ASSERT_MY_AMOUNT 73)
+  (defconstant ASSERT_MY_BIRTH_SECONDS 74)
+  (defconstant ASSERT_MY_BIRTH_HEIGHT 75)
+  (defconstant ASSERT_EPHEMERAL 76)
+
+  (defconstant ASSERT_SECONDS_RELATIVE 80)
+  (defconstant ASSERT_SECONDS_ABSOLUTE 81)
+  (defconstant ASSERT_HEIGHT_RELATIVE 82)
+  (defconstant ASSERT_HEIGHT_ABSOLUTE 83)
+
+  ; CHIP-14 "before" timelocks (upper bounds)
+  (defconstant ASSERT_BEFORE_SECONDS_RELATIVE 84)
+  (defconstant ASSERT_BEFORE_SECONDS_ABSOLUTE 85)
+  (defconstant ASSERT_BEFORE_HEIGHT_RELATIVE 86)
+  (defconstant ASSERT_BEFORE_HEIGHT_ABSOLUTE 87)
+
+  ; CHIP-25 message modes: 0b00SSSRRR (sender bits high, receiver bits low).
+  ; Per side: 0b100 parent, 0b010 puzzle hash, 0b001 amount, 0b111 full coin id.
+  (defconstant MSG_COIN_TO_COIN 0x3f)  ; 0b111111 sender coin id   -> receiver coin id
+  (defconstant MSG_PUZZLE_TO_COIN 0x17); 0b010111 sender puzzle    -> receiver coin id
+  (defconstant MSG_PUZZLE_TO_PUZZLE 0x12) ; 0b010010 sender puzzle -> receiver puzzle hash
+  ; 0b011010 sender puzzle hash AND amount -> receiver puzzle hash. RESERVED for treasury
+  ; supply messages (sender = the treasury singleton, amount 1). dao_treasury refuses to emit
+  ; this mode from a payload, so only its supply_ops path can produce one, and SUPPLY stays exact.
+  (defconstant MSG_SUPPLY_MODE 0x1a)
+
+  ; singleton_top_layer_v1_1 melt magic: an odd CREATE_COIN of -113 is dropped and no child is created.
+  ; It counts as THE odd output, so every other output in a melting spend must be even.
+  (defconstant SINGLETON_MELT_AMOUNT -113)
+
+  ; CAT2 TAIL-reveal magic: (CREATE_COIN <ignored> -113 tail_reveal tail_solution) emitted by a CAT
+  ; inner puzzle makes the CAT layer run the TAIL. The condition is stripped from the output.
+  (defconstant CAT_TAIL_MAGIC -113)
+)

@@ -1,0 +1,8 @@
+[compiler]
+version = "0.11.0"
+entrypoint = "puzzles"
+dist_dir = "dist"
+
+[formatter]
+max_width = 100
+indent_width = 4

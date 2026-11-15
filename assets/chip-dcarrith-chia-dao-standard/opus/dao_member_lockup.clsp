@@ -1,0 +1,53 @@
+; dao_member_lockup.clsp
+; ===========================================================================
+; One-member-one-vote membership lockup. This is a CAT2 *inner* puzzle for a membership
+; token issued through dao_registry (dao_gov_tail with EVE_PARENT_PH = ()).
+;
+; It uses the same curry shape as dao_vote_lockup (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY
+; ACTIVE_VOTES) and the same vote path (include/lockup_lib.clib). So dao_proposal counts
+; membership votes with no changes: a DAO sets PARAMS LOCKUP_MOD_HASH = this module's hash and
+; GOV_TAIL_HASH = the membership token's TAIL hash.
+;
+; Where it differs from dao_vote_lockup:
+;  * There is NO exit path. A membership coin can't be transferred, split, merged or sold.
+;    The vote path recreates the coin with its exact amount (ASSERT_MY_AMOUNT), and
+;    dao_registry issues every membership coin with amount 1. So each enrolled identity
+;    weighs exactly 1 vote.
+;  * Action 2 (revoke) melts the coin. It emits only the CAT2 TAIL-reveal magic condition;
+;    dao_gov_tail then requires a treasury supply message of -1 addressed to this coin's
+;    exact puzzle hash, which the treasury relays only for a dao_registry revoke. The member
+;    does not sign, so a lost or compromised key can be removed.
+;  * Revoke is IMMEDIATE. Re-voting is prevented by the registry instead: it records this
+;    coin's ACTIVE_VOTES hash at revoke time (the supply message is addressed to that exact
+;    lockup puzzle hash) and re-enrolls the identity's new key with the SAME ACTIVE_VOTES. So
+;    the new key can't vote again on any proposal the old key already voted on.
+;
+; Curried:
+;   MOD_HASH         - tree hash of this uncurried module (for self-recreation)
+;   MAX_LOCK_BLOCKS  - max blocks between "now" and a proposal's voting_end
+;   OWNER_PUBKEY     - 48-byte BLS G1 key that casts this member's votes
+;   ACTIVE_VOTES     - list of (proposal_id . voting_end_height)
+;
+; Solution:
+;   (1 proposal_id proposal_inner_ph choice voting_end prune_height my_amount)  ; vote
+;   (2 tail_reveal tail_solution)                                               ; revoke
+; ===========================================================================
+(mod (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES action args)
+
+  (include *standard-cl-24*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+  (include lockup_lib.clib)
+
+  (defconstant ACTION_VOTE 1)
+  (defconstant ACTION_REVOKE 2)
+
+  (if (= action ACTION_VOTE)
+      (lockup_vote MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES args)
+      (if (= action ACTION_REVOKE)
+          ; CAT2 magic: amount -113 reveals the TAIL; the CAT layer strips this condition
+          (list (list CREATE_COIN () CAT_TAIL_MAGIC (f args) (f (r args))))
+          (x "member_lockup: unknown action")
+      )
+  )
+)

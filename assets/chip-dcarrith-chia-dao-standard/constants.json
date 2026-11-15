@@ -1,0 +1,237 @@
+{
+  "_comment": "Machine-readable constants for the Chia DAO Standard (CHIP-dcarrith-chia-dao-standard / chia-dao-v1) across both Opus Chialisp and Rue suites, modeled on Chia-Network/chia-for-agents constants.json.",
+  "standard": "CHIP-dcarrith-chia-dao-standard",
+  "suite_version": "chia-dao-v1",
+  "chia_blockchain_version": ">=2.7.4",
+  "last_updated": "2026-11-15",
+  "mojos_per_xch": 1000000000000,
+  "cat_decimal_places": 3,
+  "mojos_per_cat": 1000,
+  "bps_denominator": 10000,
+  "address_prefixes": {
+    "mainnet": "xch",
+    "testnet11": "txch"
+  },
+  "genesis_challenges": {
+    "mainnet": "ccd5bb71183532bff220ba46c268991a3ff07eb358e8255a65c30a2dce0e5fbb",
+    "testnet11": "37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615"
+  },
+  "agg_sig_additional_data": {
+    "mainnet": "ccd5bb71183532bff220ba46c268991a3ff07eb358e8255a65c30a2dce0e5fbb",
+    "testnet11": "37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615",
+    "_comment": "AGG_SIG_ME signs message || coin_id || genesis_challenge. AGG_SIG_UNSAFE signs raw message only (forbid messages whose suffix could collide with 64-byte coin_id || genesis_challenge)."
+  },
+  "rpc_urls": {
+    "mainnet": "https://api.coinset.org",
+    "testnet11": "https://testnet11.api.coinset.org"
+  },
+  "consensus_limits_and_timing": {
+    "max_block_cost_clvm": 11000000000,
+    "max_tx_clvm_cost": 5500000000,
+    "cost_per_byte": 12000,
+    "sub_slot_time_target_seconds": 600,
+    "slot_blocks_target": 32,
+    "mean_all_block_interval_seconds": 18.75,
+    "tx_block_ratio": 0.36,
+    "mean_tx_block_interval_seconds": 52,
+    "daily_all_blocks_approx": 4608,
+    "daily_tx_blocks_approx": 1660,
+    "_timing_note": "Block-height conditions (ASSERT_HEIGHT_*, VOTING_START, VOTING_END, MAX_LOCK_BLOCKS) advance with ALL blocks (~18.75s mean, ~4,608/day), whereas spend bundle inclusion waits for transaction blocks (~36% of blocks, ~52s mean)."
+  },
+  "dao_protocol_constants": {
+    "supply_slack_blocks": 64,
+    "retention_factor": 3,
+    "log_buckets": 32,
+    "allowance_roll_slack_seconds": 600,
+    "imt_depth": 32,
+    "cat_tail_magic_amount": -113,
+    "h_nil": "0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+    "imt_empty_leaf_node": "0x981fc8d471a8b01932e384ac1cd0a062c4db2c0e1358619a83d167f5e84e6a17"
+  },
+  "params_layout": [
+    { "index": 0, "name": "TREASURY_ID", "type": "bytes32", "description": "Singleton launcher coin ID of dao_treasury" },
+    { "index": 1, "name": "PROPOSAL_MOD_HASH", "type": "bytes32", "description": "Uncurried module hash of dao_proposal" },
+    { "index": 2, "name": "LOCKUP_MOD_HASH", "type": "bytes32", "description": "Uncurried module hash of dao_vote_lockup or dao_member_lockup" },
+    { "index": 3, "name": "GOV_TAIL_HASH", "type": "bytes32", "description": "CAT2 TAIL hash (asset ID) of governance or membership token" },
+    { "index": 4, "name": "MAX_LOCK_BLOCKS", "type": "uint", "description": "Maximum vote lockup horizon and late-finalization deadline in all-blocks" },
+    { "index": 5, "name": "VAULT_PH", "type": "bytes32", "description": "Curried puzzle hash of p2_dao_vault(MOD_HASH, TREASURY_ID)" },
+    { "index": 6, "name": "GUARDIAN_ID", "type": "bytes32_or_nil", "description": "Singleton launcher ID of guardian council, or () if disabled" },
+    { "index": 7, "name": "GUARDIAN_SUNSET", "type": "uint", "description": "Unix timestamp at/after which guardian veto expires (ASSERT_BEFORE_SECONDS_ABSOLUTE)" },
+    { "index": 8, "name": "QUORUM", "type": "uint", "description": "Minimum absolute turnout (YES + NO + ABSTAIN) required to queue" },
+    { "index": 9, "name": "PASS_BPS", "type": "uint_1_10000", "description": "Approval threshold in basis points: YES * 10000 >= (YES + NO) * PASS_BPS" },
+    { "index": 10, "name": "MIN_REVIEW_BLOCKS", "type": "uint", "description": "Minimum blocks between proposal birth height and VOTING_START" },
+    { "index": 11, "name": "MIN_VOTING_BLOCKS", "type": "uint", "description": "Minimum blocks between VOTING_START and VOTING_END" },
+    { "index": 12, "name": "TIMELOCK_SECONDS", "type": "uint", "description": "Mandatory delay in seconds after queuing before execution (ASSERT_SECONDS_RELATIVE)" },
+    { "index": 13, "name": "EXECUTION_WINDOW_SECONDS", "type": "uint", "description": "Grace window in seconds after TIMELOCK_SECONDS before queued proposal expires" },
+    { "index": 14, "name": "PROPOSAL_BOND", "type": "odd_uint", "description": "Odd mojo bond locked in proposal singleton (refunded on pass/expire/late-finalize, forfeited on fail/veto/reject)" }
+  ],
+  "chip0025_message_modes": {
+    "0x3a": {
+      "bits": "0b111010",
+      "sender": "coin_id",
+      "receiver": "puzzle_hash",
+      "usage": "Vote lockup -> proposal singleton (vote_msg = sha256tree(proposal_id, choice, voting_end))"
+    },
+    "0x12": {
+      "bits": "0b010010",
+      "sender": "puzzle_hash",
+      "receiver": "puzzle_hash",
+      "usage": "Proposal -> treasury execute; treasury -> vault/escrow/DL/DID; module <-> council/registrar/treasury"
+    },
+    "0x17": {
+      "bits": "0b010111",
+      "sender": "puzzle_hash",
+      "receiver": "coin_id",
+      "usage": "Guardian -> proposal veto; vault absorb lead -> absorbed sibling; coin-bound escrow approval/cancel"
+    },
+    "0x13": {
+      "bits": "0b010011",
+      "sender": "puzzle_hash",
+      "receiver": "puzzle_hash_and_amount",
+      "usage": "Reserved: treasury -> proposal relative-quorum reject (forbidden in governance payloads)"
+    },
+    "0x1a": {
+      "bits": "0b011010",
+      "sender": "puzzle_hash",
+      "receiver": "puzzle_hash_and_amount_1",
+      "usage": "Reserved: treasury -> CAT2 coin supply mint/melt authorization via dao_gov_tail (forbidden outside supply_ops)"
+    }
+  },
+  "domain_tags": {
+    "vote_sig": "chia-dao-v1-vote",
+    "guardian_veto": "chia-dao-v1-veto",
+    "relative_quorum_reject": "chia-dao-v1-reject",
+    "supply_change": "chia-dao-v1-supply",
+    "module_request": "chia-dao-v1-module",
+    "allowance_spend": "chia-dao-v1-allowance",
+    "registry_batch": "chia-dao-v1-registry",
+    "registry_issuer_attest": "chia-dao-v1-attest",
+    "escrow_tranche_release": "chia-dao-v1-escrow-release",
+    "escrow_clawback_cancel": "chia-dao-v1-escrow-cancel"
+  },
+  "treasury_payload_allowlist": {
+    "allowed_opcodes": ["0x01 (REMARK)", "0x42 (SEND_MESSAGE mode 0x12 or 0x17 to 32-byte receiver, 4-element form)"],
+    "rejected_examples": [
+      "0x33 / non-canonical 0x0033 (CREATE_COIN)",
+      "0x42 mode 0x1a or 0x13 (reserved supply/reject channels)",
+      "0x2b..0x32 (AGG_SIG_* execution-gating hostage conditions)",
+      "0x34 (RESERVE_FEE executor fee griefing)",
+      "0x43 (RECEIVE_MESSAGE unfulfillable dependency)",
+      "0x46..0x57 (ASSERT_* consensus/timing overrides)",
+      "0x5a (SOFTFORK mempool/block asymmetry)"
+    ]
+  },
+  "canonical_chia_mod_hashes": {
+    "p2_delegated_puzzle_or_hidden_puzzle": "0xe9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+    "singleton_top_layer_v1_1": "0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+    "singleton_launcher": "0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
+    "cat_v2": "0x37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+    "nft_state_layer": "0xa04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
+    "nft_ownership_layer": "0xc5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
+    "settlement_payments": "0xcfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7"
+  },
+  "dao_mod_hashes": {
+    "opus_chialisp": {
+      "dao_treasury": "0x71130b28b1f829b502d680823e2e0928cb7b8a5e5e768fd24f3cee839fb4ea09",
+      "dao_proposal": "0x0ffcd5a11438a54feb8646d5605236076a3234e8a498be9e43f06e53588d7ed0",
+      "dao_vote_lockup": "0x7540e04e9c8b761f945062db6ec2d777532ae28fa2d86620ca6999493315265a",
+      "dao_council": "0xdf1d14d140aead98d6c23ba6d833a96d4bc990399953c4f762d0a84e7d6d454f",
+      "p2_dao_vault": "0x352a689ab626252481dcceab060fa98ee0fc6b89b0a8eb384393c4bb57c2eafe",
+      "dao_vault_payout": "0x265bbfbc54f3faa2f057d9aa37412113b2e2ff61bb6a2a6f44cc92f1643b4f72",
+      "dao_gov_tail": "0xe0f00ca0bc917e9629a396282296a919d1ac5cacb19bcabcce872a525c97bfc3",
+      "dao_mint_eve": "0x81b320be414f173e2daf42e12514b645952e437c5d88005a64ab7850bcf06fc1",
+      "dao_member_lockup": "0xdcb70ed54ccd414b1e45690fde466efb10b343602f1a52bae6935f0ca116f871",
+      "dao_allowance": "0xe694a73edeebd48bb44201cbe1d07d13313b3c2c6422f133728cbae6716ae80a",
+      "dao_registry": "0xc83e30d51b589b67bf348e386b292b8259cae09e7e21963285ad6068779e23a7",
+      "dao_escrow": "0x5ee15b5ecd74d587d3265b48e62b5c86ee99829ff20a609036dccc50498d0ca3"
+    },
+    "rue": {
+      "dao_treasury": "0x4a24d9d6d7f4bb266b08e609c1e236415a6e9cc9ccf5fa8c0f80c3ca6b3ee6b5",
+      "dao_proposal": "0xe261bf55474ae0f8ac021a344efae3bf4e40030af397a54a229da908fcdd0e30",
+      "dao_vote_lockup": "0x7c2d62bc329ff328148c25444848b79ae92fa57eaf36aff8eb3ee0c69ef0fd6d",
+      "dao_council": "0xa5c80b3e9e423755673e1a2b8f535e82c439f01baaea83534a5e94831559ae2a",
+      "p2_dao_vault": "0x231c45fac44d58ce454f722497368a2d30941586d036707f5663196a613dbeee",
+      "dao_vault_payout": "0x611ea70fb34d24c0cadaa35da50b14dc7486f3345620f46bd07b4fe13daee323",
+      "dao_gov_tail": "0x516adeaf5f4c0ede273aaef0272c1119c7dd1b17869f356ff6d6b42fd01c8c03",
+      "dao_mint_eve": "0x510a374dd42b607615d02c577057d7da6ada1d53434c00c836a157e3c4ce10d7",
+      "dao_member_lockup": "0x4fed47849c4796980c30ab4d3f2ce2e7fb6910128590817b3543b220f51a1495",
+      "dao_allowance": "0x214c36463709c1b88a36675e7f30f14e25e256b211b9a4b5d16603667693d569",
+      "dao_registry": "0x92adec9a102b1cda61f7a69304a2010b0e3bcde65788890cbc93cc390d3a025e",
+      "dao_escrow": "0x32d40d9e723e19c74ce23e0733a920441918ccc01b637deaa6b3603e7faf64f8"
+    }
+  },
+  "condition_opcodes": {
+    "REMARK": "0x01",
+    "AGG_SIG_PARENT": "0x2b",
+    "AGG_SIG_PUZZLE": "0x2c",
+    "AGG_SIG_AMOUNT": "0x2d",
+    "AGG_SIG_PUZZLE_AMOUNT": "0x2e",
+    "AGG_SIG_PARENT_AMOUNT": "0x2f",
+    "AGG_SIG_PARENT_PUZZLE": "0x30",
+    "AGG_SIG_UNSAFE": "0x31",
+    "AGG_SIG_ME": "0x32",
+    "CREATE_COIN": "0x33",
+    "RESERVE_FEE": "0x34",
+    "CREATE_COIN_ANNOUNCEMENT": "0x3c",
+    "ASSERT_COIN_ANNOUNCEMENT": "0x3d",
+    "CREATE_PUZZLE_ANNOUNCEMENT": "0x3e",
+    "ASSERT_PUZZLE_ANNOUNCEMENT": "0x3f",
+    "ASSERT_CONCURRENT_SPEND": "0x40",
+    "ASSERT_CONCURRENT_PUZZLE": "0x41",
+    "SEND_MESSAGE": "0x42",
+    "RECEIVE_MESSAGE": "0x43",
+    "ASSERT_MY_COIN_ID": "0x46",
+    "ASSERT_MY_PARENT_ID": "0x47",
+    "ASSERT_MY_PUZZLEHASH": "0x48",
+    "ASSERT_MY_AMOUNT": "0x49",
+    "ASSERT_MY_BIRTH_SECONDS": "0x4a",
+    "ASSERT_MY_BIRTH_HEIGHT": "0x4b",
+    "ASSERT_EPHEMERAL": "0x4c",
+    "ASSERT_SECONDS_RELATIVE": "0x50",
+    "ASSERT_SECONDS_ABSOLUTE": "0x51",
+    "ASSERT_HEIGHT_RELATIVE": "0x52",
+    "ASSERT_HEIGHT_ABSOLUTE": "0x53",
+    "ASSERT_BEFORE_SECONDS_RELATIVE": "0x54",
+    "ASSERT_BEFORE_SECONDS_ABSOLUTE": "0x55",
+    "ASSERT_BEFORE_HEIGHT_RELATIVE": "0x56",
+    "ASSERT_BEFORE_HEIGHT_ABSOLUTE": "0x57",
+    "SOFTFORK": "0x5a"
+  },
+  "condition_opcodes_by_hex": {
+    "0x01": "REMARK",
+    "0x2b": "AGG_SIG_PARENT",
+    "0x2c": "AGG_SIG_PUZZLE",
+    "0x2d": "AGG_SIG_AMOUNT",
+    "0x2e": "AGG_SIG_PUZZLE_AMOUNT",
+    "0x2f": "AGG_SIG_PARENT_AMOUNT",
+    "0x30": "AGG_SIG_PARENT_PUZZLE",
+    "0x31": "AGG_SIG_UNSAFE",
+    "0x32": "AGG_SIG_ME",
+    "0x33": "CREATE_COIN",
+    "0x34": "RESERVE_FEE",
+    "0x3c": "CREATE_COIN_ANNOUNCEMENT",
+    "0x3d": "ASSERT_COIN_ANNOUNCEMENT",
+    "0x3e": "CREATE_PUZZLE_ANNOUNCEMENT",
+    "0x3f": "ASSERT_PUZZLE_ANNOUNCEMENT",
+    "0x40": "ASSERT_CONCURRENT_SPEND",
+    "0x41": "ASSERT_CONCURRENT_PUZZLE",
+    "0x42": "SEND_MESSAGE",
+    "0x43": "RECEIVE_MESSAGE",
+    "0x46": "ASSERT_MY_COIN_ID",
+    "0x47": "ASSERT_MY_PARENT_ID",
+    "0x48": "ASSERT_MY_PUZZLEHASH",
+    "0x49": "ASSERT_MY_AMOUNT",
+    "0x4a": "ASSERT_MY_BIRTH_SECONDS",
+    "0x4b": "ASSERT_MY_BIRTH_HEIGHT",
+    "0x4c": "ASSERT_EPHEMERAL",
+    "0x50": "ASSERT_SECONDS_RELATIVE",
+    "0x51": "ASSERT_SECONDS_ABSOLUTE",
+    "0x52": "ASSERT_HEIGHT_RELATIVE",
+    "0x53": "ASSERT_HEIGHT_ABSOLUTE",
+    "0x54": "ASSERT_BEFORE_SECONDS_RELATIVE",
+    "0x55": "ASSERT_BEFORE_SECONDS_ABSOLUTE",
+    "0x56": "ASSERT_BEFORE_HEIGHT_RELATIVE",
+    "0x57": "ASSERT_BEFORE_HEIGHT_ABSOLUTE",
+    "0x5a": "SOFTFORK"
+  }
+}
