@@ -27,22 +27,22 @@
 ; ===========================================================================
 (mod (MOD_HASH TREASURY_ID action args)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
 
   (defconstant ACTION_TREASURY 1)
   (defconstant ACTION_ABSORB 2)
   (defconstant ACTION_ABSORBED 3)
-  (defconst ABSORB_MSG (sha256 "chia-dao-v1-vault-absorb"))
+  (defun-inline absorb_msg () (sha256 "chia-dao-v1-vault-absorb"))
 
   (defun absorb_messages (my_puzzle_hash siblings total conds)
     (if siblings
         (assign (parent amount) (f siblings)
           (absorb_messages my_puzzle_hash (r siblings) (+ total amount)
-            (c (list SEND_MESSAGE MSG_PUZZLE_TO_COIN ABSORB_MSG (coinid parent my_puzzle_hash amount)) conds))
+            (c (list SEND_MESSAGE MSG_PUZZLE_TO_COIN (absorb_msg) (coinid parent my_puzzle_hash amount)) conds))
         )
-        (list total conds)
+        (c total conds)
     )
   )
 
@@ -55,21 +55,21 @@
       (if (= action ACTION_ABSORB)
           (assign
             (my_puzzle_hash my_amount siblings) args
-            (total sends) (absorb_messages my_puzzle_hash siblings my_amount ())
-            my_inner_ph (curry_hashes MOD_HASH (list (sha256 1 MOD_HASH) (sha256 1 TREASURY_ID)))
+            (total . sends) (absorb_messages my_puzzle_hash siblings my_amount ())
+            my_inner_ph (curry_hashes MOD_HASH (sha256 1 MOD_HASH) (sha256 1 TREASURY_ID))
             (if siblings
                 (c (list ASSERT_MY_PUZZLEHASH my_puzzle_hash)
-                  (c (list ASSERT_MY_AMOUNT my_amount)
-                    (c (list CREATE_COIN my_inner_ph total (list TREASURY_ID))
-                       sends)))
+                   (c (list ASSERT_MY_AMOUNT my_amount)
+                      (c (list CREATE_COIN my_inner_ph total (list TREASURY_ID)) sends)))
                 (x "vault: nothing to absorb")
             )
           )
           (if (= action ACTION_ABSORBED)
-              (list
-                (list ASSERT_MY_PUZZLEHASH (f args))
-                (list RECEIVE_MESSAGE MSG_PUZZLE_TO_COIN ABSORB_MSG (f args))
-              )
+              (assign my_ph (f args)
+                (list
+                  (list ASSERT_MY_PUZZLEHASH my_ph)
+                  (list RECEIVE_MESSAGE MSG_PUZZLE_TO_COIN (absorb_msg) my_ph)
+                ))
               (x "vault: unknown action")
           )
       )

@@ -34,7 +34,7 @@
 ; ===========================================================================
 (mod (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES action args)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
   (include lockup_lib.clib)
@@ -46,7 +46,8 @@
       (lockup_vote MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES args)
       (if (= action ACTION_REVOKE)
           ; CAT2 magic: amount -113 reveals the TAIL; the CAT layer strips this condition
-          (list (list CREATE_COIN () CAT_TAIL_MAGIC (f args) (f (r args))))
+          (assign (tail_reveal tail_solution) args
+            (list (c CREATE_COIN (c () (c CAT_TAIL_MAGIC (list tail_reveal tail_solution))))))
           (x "member_lockup: unknown action")
       )
   )

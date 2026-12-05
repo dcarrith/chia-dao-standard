@@ -54,7 +54,7 @@ INCLUDE = HERE / "include"
 PUZZLES = [
     "dao_treasury", "dao_proposal", "dao_vote_lockup", "dao_council", "p2_dao_vault",
     "dao_vault_payout", "dao_gov_tail", "dao_mint_eve", "dao_member_lockup", "dao_allowance",
-    "dao_registry", "dao_escrow",
+    "dao_registry", "dao_escrow", "dao_shrincs_member",
 ]
 
 LOC_RE = re.compile(r"^(.*?)\((\d+)\):(\d+)")
@@ -277,7 +277,7 @@ def if_forms(path: str) -> dict:
 def build_source_map(puzzles=PUZZLES, suite: str = "opus"):
     """-> (static, branches)
     static[mod_hash] = (name, n_pairs, {idx: branch_key}); branches[(name, idx)] = Branch."""
-    import clvm_tools_rs
+    import chialisp as clvm_tools_rs
     from clvm import SExp
     from clvm.serialize import sexp_from_stream
 

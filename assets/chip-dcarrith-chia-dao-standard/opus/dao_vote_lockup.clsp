@@ -49,7 +49,7 @@
 ; ===========================================================================
 (mod (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES action args)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
   (include lockup_lib.clib)   ; MSG_VOTE_MODE, has_voted, prune, max_end, lockup_vote
@@ -57,16 +57,13 @@
   (defconstant ACTION_VOTE 1)
   (defconstant ACTION_EXIT 2)
 
-  (defun exit_lockup (OWNER_PUBKEY ACTIVE_VOTES delegated_puzzle delegated_solution)
-    (c (list ASSERT_HEIGHT_ABSOLUTE (+ 0 (max_end ACTIVE_VOTES 0)))
-       (c (list AGG_SIG_ME OWNER_PUBKEY (sha256 "chia-dao-v1-exit" (sha256tree delegated_puzzle)))
-          (a delegated_puzzle delegated_solution)))
-  )
-
   (if (= action ACTION_VOTE)
       (lockup_vote MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES args)
       (if (= action ACTION_EXIT)
-          (exit_lockup OWNER_PUBKEY ACTIVE_VOTES (f args) (f (r args)))
+          (assign (delegated_puzzle delegated_solution) args
+            (c (list ASSERT_HEIGHT_ABSOLUTE (+ 0 (max_end ACTIVE_VOTES 0)))
+               (c (list AGG_SIG_ME OWNER_PUBKEY (sha256 "chia-dao-v1-exit" (sha256tree delegated_puzzle)))
+                  (a delegated_puzzle delegated_solution))))
           (x "lockup: unknown action")
       )
   )

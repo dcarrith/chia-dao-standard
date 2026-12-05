@@ -1,0 +1,22 @@
+; pack.clib
+; Raw tree construction macro (`pack`) and inline argument-identity (`li`).
+; Adapted for *standard-cl-24* (include ...) from Bram Cohen's `std.pack` & `std.li`
+; in Chia-Network/chia-gaming (`clsp/std/pack.clinc`, `clsp/std/li.clinc`, Apache-2.0).
+(
+  (defun-inline li VALUES VALUES)
+
+  ; Keep the inline identity local: generated calls resolve in the importing namespace.
+  (defun-inline pack-li VALUES VALUES)
+
+  ; Construct the written tree without interpreting shape annotations.
+  ; li returns its complete argument environment. &rest preserves dotted tails.
+  (defun pack-build (IDENTITY TREE)
+    (if (l TREE) (c IDENTITY (pack-arguments IDENTITY TREE)) TREE))
+
+  (defun pack-arguments (IDENTITY TREE)
+    (if (l TREE)
+        (c (pack-build IDENTITY (f TREE)) (pack-arguments IDENTITY (r TREE)))
+        (if TREE (list (q . &rest) TREE) ())))
+
+  (defmac pack (TREE) (pack-build (q . pack-li) TREE))
+)

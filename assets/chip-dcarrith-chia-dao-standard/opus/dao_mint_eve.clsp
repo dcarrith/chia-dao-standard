@@ -19,14 +19,14 @@
 ; ===========================================================================
 (mod (OUTPUTS tail_reveal tail_solution)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
 
   (defun create_outputs (outputs tail_reveal tail_solution)
     (if outputs
         (assign (ph amount memos) (f outputs)
           (if (> amount 0)
-              (c (if memos (list CREATE_COIN ph amount memos) (list CREATE_COIN ph amount))
+              (c (c CREATE_COIN (c ph (c amount (if memos (list memos) ()))))
                  (create_outputs (r outputs) tail_reveal tail_solution))
               (x "mint_eve: non-positive amount")
           )

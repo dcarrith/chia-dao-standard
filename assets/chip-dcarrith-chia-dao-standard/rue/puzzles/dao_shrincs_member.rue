@@ -1,0 +1,33 @@
+// dao_shrincs_member.rue
+// ===========================================================================
+// CHIP-0043 (MIPS) post-quantum SHRINCS member puzzle for `dao_council`
+// (Council, Fiduciary Guardian, 1p1v Registrar, and Escrow Arbiter singletons).
+//
+// Statically typed Rue 0.13.1 companion to `puzzles/opus/dao_shrincs_member.clsp`.
+//   * Curried:  PUBLIC_KEY (48-byte SHRINCS key: pk_seed[16] || sl_root[16] || sf_root[16])
+//   * Solution: (delegated_puzzle_hash my_id signature)
+//
+// Verifies a stateful FXMSS/WOTS+C (`height < 255`, 548..4,619 B) or stateless
+// SLH-DSA (`height == 255`, 5,777 B) SHRINCS signature over
+// `sha256(delegated_puzzle_hash + my_id)` (`ctx = b""`), then emits
+// `AssertMyCoinId { coin_id: my_id }`.
+// ===========================================================================
+
+import shrincs_lib::shrincs_verify;
+
+export fn main(
+    public_key: PublicKey,
+    delegated_puzzle_hash: Bytes32,
+    my_id: Bytes32,
+    signature: Bytes,
+) -> List<Condition> {
+    assert ((delegated_puzzle_hash as Bytes).length == 32) & ((my_id as Bytes).length == 32),
+        "shrincs_member: bad message or coin_id";
+    shrincs_verify(public_key, sha256(delegated_puzzle_hash + my_id), signature);
+    [AssertMyCoinId { coin_id: my_id }]
+}
+
+test fn test_shrincs_member_pubkey_width() {
+    let pk = 0x202122232425262728292a2b2c2d2e2f017bd5a63a0ec4689a6e7ab02a58182b38033ed2e491f21b70e06ea41c20e540;
+    assert (pk as Bytes).length == 48;
+}

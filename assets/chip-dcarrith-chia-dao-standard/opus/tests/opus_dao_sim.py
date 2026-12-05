@@ -179,7 +179,8 @@ def int_to_bytes(v: int) -> bytes:
 
 MODS = {n: load_hex(n) for n in
         ["dao_treasury", "dao_proposal", "dao_vote_lockup", "dao_council", "p2_dao_vault", "dao_vault_payout",
-         "dao_gov_tail", "dao_mint_eve", "dao_member_lockup", "dao_allowance", "dao_registry", "dao_escrow"]}
+         "dao_gov_tail", "dao_mint_eve", "dao_member_lockup", "dao_allowance", "dao_registry", "dao_escrow",
+         "dao_shrincs_member"]}
 MOD_HASH = {n: bytes(p.get_tree_hash()) for n, p in MODS.items()}
 
 SINGLETON_MOD = canonical("SINGLETON_TOP_LAYER_V1_1")
@@ -255,6 +256,10 @@ ESCROW_CANCEL_MSG = hashlib.sha256(b"chia-dao-v1-escrow-cancel").digest()
 
 def council_puzzle(m: int, root: bytes) -> Program:
     return curry(MODS["dao_council"], m, root)
+
+
+def shrincs_member_puzzle(public_key: bytes) -> Program:
+    return curry(MODS["dao_shrincs_member"], public_key)
 
 
 def gov_tail(treasury_id: bytes, eve_parent_ph: bytes | int = 0) -> Program:

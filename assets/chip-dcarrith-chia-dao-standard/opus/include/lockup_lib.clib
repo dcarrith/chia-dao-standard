@@ -30,18 +30,22 @@
   )
 
   ; Vote action: args = (proposal_id proposal_inner_ph choice voting_end prune_height my_amount)
-  (defun lockup_vote (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES args)
+  (defun lockup_vote (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES
+                      (proposal_id proposal_inner_ph choice voting_end prune_height my_amount))
     (assign
-      (proposal_id proposal_inner_ph choice voting_end prune_height my_amount) args
-      vote_msg (sha256tree (list proposal_id choice voting_end))
+      ; Direct tree hash of `(proposal_id choice voting_end)` — avoids allocating a 3-cell list
+      ; and 7 recursive `sha256tree` pair tests since all three leaves are validated atoms.
+      vote_msg (sha256 2 (sha256 1 proposal_id)
+                         (sha256 2 (sha256 1 choice)
+                                   (sha256 2 (sha256 1 voting_end) H_NIL)))
       new_votes (c (c proposal_id voting_end) (prune ACTIVE_VOTES prune_height))
       new_inner_ph (lockup_inner_puzzle_hash MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY (sha256tree new_votes))
       min_height (max2 prune_height (- voting_end MAX_LOCK_BLOCKS))
-      (if (all (= (strlen proposal_id) 32)
-               (= (strlen proposal_inner_ph) 32)
+      (if (all (b32 proposal_id)
+               (b32 proposal_inner_ph)
                (any (= choice 0) (= choice 1) (= choice 2))
-               (= (+ 0 voting_end) voting_end)
-               (= (+ 0 prune_height) prune_height)
+               (canon_int voting_end)
+               (canon_int prune_height)
                (> voting_end 0)
                (not (> 0 prune_height))
                (> my_amount 0)

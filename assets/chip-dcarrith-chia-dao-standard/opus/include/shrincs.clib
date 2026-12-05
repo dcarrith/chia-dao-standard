@@ -1,0 +1,150 @@
+; shrincs.clib
+; ===========================================================================
+; Reusable Chialisp 26 verifier library for the SHRINCS post-quantum hybrid
+; hash-based signature scheme (stateful FXMSS/WOTS+C + stateless SLH-DSA).
+;
+; Ported from Bram Cohen's `bramcohen/chialisp-shrincs` (`verify.clsp`,
+; Apache-2.0, commit 285fd6f), pinned to SHRINCS BIP draft revision
+; `a5891ec5b360a732c097e1d6af1ae59515a2560a`.
+;
+; Public entrypoint:
+;   (shrincs_verify PUBLIC_KEY MESSAGE_HASH SIGNATURE)
+;     * PUBLIC_KEY   - 48-byte atom: pk_seed[16] || sl_root[16] || sf_root[16]
+;     * MESSAGE_HASH - 32-byte atom: exact digest signed with ctx = b""
+;     * SIGNATURE    - binary atom in SHRINCS wire format:
+;                        - HEIGHT < 255 : stateful FXMSS/WOTS+C (548..4,619 B)
+;                        - HEIGHT = 255 : stateless SLH-DSA fallback (5,777 B)
+;     Returns () on valid signature; raises (x) on any invalid/malformed input.
+;
+; Security notice:
+;   * Stateful counters MUST NEVER be reused across distinct messages; if backup
+;     state is uncertain, signers MUST fall back to stateless signing (HEIGHT=255).
+;   * The upstream SHRINCS BIP draft is evolving and has not yet undergone a
+;     formal cryptographic audit. In high-value DAO governance (`dao_council`),
+;     prefer hybrid M-of-N quorums (e.g. classical BLS/Passkey + SHRINCS).
+; ===========================================================================
+(
+  (defconstant SHRINCS_Z48 0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)
+  (defconstant SHRINCS_Z12 0x000000000000000000000000)
+
+  ; CLVM integers are signed and variable width. Wire integers are unsigned BE.
+  (defun shrincs_uint (BYTES) (+ (concat 0x00 BYTES) 0))
+  (defun shrincs_be (N SIZE)
+    (assign PAD (concat SHRINCS_Z12 N)
+      (substr PAD (- (strlen PAD) SIZE))))
+  (defun shrincs_byte_at (S I) (shrincs_uint (substr S I (+ I 1))))
+  (defun shrincs_prefix (HEIGHT INDEX TYPE)
+    (concat (shrincs_be HEIGHT 1) (shrincs_be INDEX 8) (shrincs_be TYPE 1)))
+  (defun shrincs_address (PREFIX W1 W2 W3)
+    (concat PREFIX (shrincs_be W1 4) (shrincs_be W2 4) (shrincs_be W3 4)))
+  (defun shrincs_thash (SEED ADDRESS DATA)
+    (substr (sha256 SEED SHRINCS_Z48 ADDRESS DATA) 0 16))
+
+  (defun shrincs_nibble (DATA I)
+    (logand 15 (ash (shrincs_byte_at DATA (ash I -1)) (if (logand I 1) 0 -4))))
+  (defun shrincs_nibble_sum (DATA I SUM)
+    (if (= I 32) SUM (shrincs_nibble_sum DATA (+ I 1) (+ SUM (shrincs_nibble DATA I)))))
+
+  ; Complete a WOTS chain from the signature's digit through hash index 14.
+  (defun shrincs_chain (SEED PREFIX KEYPAIR CHAIN STEP NODE)
+    (if (= STEP 15) NODE
+      (shrincs_chain SEED PREFIX KEYPAIR CHAIN (+ STEP 1)
+        (shrincs_thash SEED (shrincs_address PREFIX KEYPAIR CHAIN STEP) NODE))))
+  (defun shrincs_wots (SEED PREFIX KEYPAIR SIG DIGITS COUNT I TIPS)
+    (if (= I COUNT) TIPS
+      (shrincs_wots SEED PREFIX KEYPAIR SIG DIGITS COUNT (+ I 1)
+        (concat TIPS
+          (shrincs_chain SEED PREFIX KEYPAIR I (shrincs_nibble DIGITS I)
+            (substr SIG (* I 16) (* (+ I 1) 16)))))))
+
+  ; Merkle paths for stateless XMSS and FORS (the latter uses a global index).
+  (defun shrincs_merkle (SEED PREFIX KEYPAIR HEIGHT LIMIT INDEX AUTH NODE)
+    (if (= HEIGHT LIMIT) NODE
+      (assign SIBLING (substr AUTH (* HEIGHT 16) (* (+ HEIGHT 1) 16))
+        (shrincs_merkle SEED PREFIX KEYPAIR (+ HEIGHT 1) LIMIT (ash INDEX -1) AUTH
+          (shrincs_thash SEED (shrincs_address PREFIX KEYPAIR (+ HEIGHT 1) (ash INDEX -1))
+            (if (logand INDEX 1) (concat SIBLING NODE) (concat NODE SIBLING)))))))
+
+  ; Stateful addresses put node height/index in the prefix instead.
+  (defun shrincs_fxmss_path (SEED HEIGHT INDEX AUTH OFFSET NODE)
+    (if (= HEIGHT 255) NODE
+      (assign SIBLING (substr AUTH OFFSET (+ OFFSET 16))
+        (shrincs_fxmss_path SEED (+ HEIGHT 1) (ash INDEX -1) AUTH (+ OFFSET 16)
+          (shrincs_thash SEED (concat (shrincs_prefix (+ HEIGHT 1) (ash INDEX -1) 18) SHRINCS_Z12)
+            (if (logand INDEX 1) (concat SIBLING NODE) (concat NODE SIBLING)))))))
+
+  (defun shrincs_stateful (SEED SL_ROOT SF_ROOT MSG SIG HEIGHT)
+    (assign
+      DEPTH (- 255 HEIGHT)
+      INDEX_SIZE (if (> DEPTH 64) 8 (ash (+ DEPTH 7) -3))
+      START (+ 17 INDEX_SIZE)
+      INDEX (shrincs_uint (substr SIG 17 START))
+      (if (all (= (strlen SIG) (+ START 514 (* DEPTH 16)))
+               (> (ash 1 (if (> DEPTH 64) 64 DEPTH)) INDEX))
+        (assign
+          R (substr SIG 1 17)
+          LEAF (concat (shrincs_be HEIGHT 1) (shrincs_be INDEX 8))
+          DIGEST (sha256 R SEED
+                   (sha256 R SEED SF_ROOT LEAF 0x0000 SL_ROOT MSG) LEAF)
+          DIGITS (substr (sha256 SEED SHRINCS_Z48 (shrincs_prefix HEIGHT INDEX 22) DIGEST
+                          0x00000000 (substr SIG START (+ START 2))) 0 16)
+          (if (= (shrincs_nibble_sum DIGITS 0 0) 240)
+            (assign
+              TIPS (shrincs_wots SEED (shrincs_prefix HEIGHT INDEX 16) 0
+                     (substr SIG (+ START 2) (+ START 514)) DIGITS 32 0 ())
+              NODE (shrincs_thash SEED (concat (shrincs_prefix HEIGHT INDEX 17) SHRINCS_Z12) TIPS)
+              (shrincs_fxmss_path SEED HEIGHT INDEX (substr SIG (+ START 514)) 0 NODE))
+            (x)))
+        (x))))
+
+  ; FORS reads ten 13-bit indices from the leading 130 bits of the digest.
+  (defun shrincs_fors (SEED TREE LEAF SIG DIGEST I ROOTS)
+    (if (= I 10)
+      (shrincs_thash SEED (shrincs_address (shrincs_prefix 0 TREE 4) LEAF 0 0) ROOTS)
+      (assign
+        INDEX (+ (* I 8192) (logand 8191 (ash DIGEST (- 0 (* 13 (- 9 I))))))
+        START (* I 224)
+        NODE (shrincs_thash SEED (shrincs_address (shrincs_prefix 0 TREE 3) LEAF 0 INDEX)
+               (substr SIG START (+ START 16)))
+        ROOT (shrincs_merkle SEED (shrincs_prefix 0 TREE 3) LEAF 0 13 INDEX
+               (substr SIG (+ START 16) (+ START 224)) NODE)
+        (shrincs_fors SEED TREE LEAF SIG DIGEST (+ I 1) (concat ROOTS ROOT)))))
+
+  (defun shrincs_hypertree (SEED SIG LAYER TREE LEAF MSG)
+    (if (= LAYER 5) MSG
+      (assign
+        CHECKSUM (- 480 (shrincs_nibble_sum MSG 0 0))
+        DIGITS (concat MSG (shrincs_be (ash CHECKSUM 4) 2))
+        START (* LAYER 704)
+        TIPS (shrincs_wots SEED (shrincs_prefix LAYER TREE 0) LEAF
+               (substr SIG START (+ START 560)) DIGITS 35 0 ())
+        NODE (shrincs_thash SEED (shrincs_address (shrincs_prefix LAYER TREE 1) LEAF 0 0) TIPS)
+        ROOT (shrincs_merkle SEED (shrincs_prefix LAYER TREE 2) 0 0 9 LEAF
+               (substr SIG (+ START 560) (+ START 704)) NODE)
+        (shrincs_hypertree SEED SIG (+ LAYER 1) (ash TREE -9) (logand TREE 511) ROOT))))
+
+  (defun shrincs_stateless (SEED SL_ROOT SF_ROOT MSG SIG)
+    (if (= (strlen SIG) 5777)
+      (assign
+        R (substr SIG 1 17)
+        DIGEST (sha256 R SEED (sha256 R SEED SL_ROOT 0x0000 SF_ROOT MSG) 0x00000000)
+        TREE (logand (shrincs_uint (substr DIGEST 17 22)) 0x0fffffffff)
+        LEAF (logand (shrincs_uint (substr DIGEST 22 24)) 511)
+        FORS_DIGEST (ash (shrincs_uint (substr DIGEST 0 17)) -6)
+        ROOT (shrincs_fors SEED TREE LEAF (substr SIG 17 2257) FORS_DIGEST 0 ())
+        (shrincs_hypertree SEED (substr SIG 2257) 0 TREE LEAF ROOT))
+      (x)))
+
+  (defun-inline shrincs_verify (PUBLIC_KEY MESSAGE_HASH SIGNATURE)
+    (if (all (= (strlen PUBLIC_KEY) 48) (= (strlen MESSAGE_HASH) 32)
+             (> (strlen SIGNATURE) 0))
+      (assign
+        SEED (substr PUBLIC_KEY 0 16)
+        SL_ROOT (substr PUBLIC_KEY 16 32)
+        SF_ROOT (substr PUBLIC_KEY 32 48)
+        HEIGHT (shrincs_byte_at SIGNATURE 0)
+        (if (= HEIGHT 255)
+          (if (= (shrincs_stateless SEED SL_ROOT SF_ROOT MESSAGE_HASH SIGNATURE) SL_ROOT) () (x))
+          (if (= (shrincs_stateful SEED SL_ROOT SF_ROOT MESSAGE_HASH SIGNATURE HEIGHT) SF_ROOT) () (x))))
+      (x)))
+)

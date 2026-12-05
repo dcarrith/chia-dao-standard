@@ -1,14 +1,15 @@
 {
-  "dao_treasury": "4a24d9d6d7f4bb266b08e609c1e236415a6e9cc9ccf5fa8c0f80c3ca6b3ee6b5",
-  "dao_proposal": "e261bf55474ae0f8ac021a344efae3bf4e40030af397a54a229da908fcdd0e30",
-  "dao_vote_lockup": "7c2d62bc329ff328148c25444848b79ae92fa57eaf36aff8eb3ee0c69ef0fd6d",
-  "dao_member_lockup": "4fed47849c4796980c30ab4d3f2ce2e7fb6910128590817b3543b220f51a1495",
-  "dao_council": "a5c80b3e9e423755673e1a2b8f535e82c439f01baaea83534a5e94831559ae2a",
-  "p2_dao_vault": "231c45fac44d58ce454f722497368a2d30941586d036707f5663196a613dbeee",
-  "dao_vault_payout": "611ea70fb34d24c0cadaa35da50b14dc7486f3345620f46bd07b4fe13daee323",
-  "dao_gov_tail": "516adeaf5f4c0ede273aaef0272c1119c7dd1b17869f356ff6d6b42fd01c8c03",
-  "dao_mint_eve": "510a374dd42b607615d02c577057d7da6ada1d53434c00c836a157e3c4ce10d7",
-  "dao_allowance": "214c36463709c1b88a36675e7f30f14e25e256b211b9a4b5d16603667693d569",
-  "dao_registry": "92adec9a102b1cda61f7a69304a2010b0e3bcde65788890cbc93cc390d3a025e",
-  "dao_escrow": "32d40d9e723e19c74ce23e0733a920441918ccc01b637deaa6b3603e7faf64f8"
+  "dao_treasury": "067860e9b27b5670780dab4933a351df2cc5c6d53cf141aff19c9ad484d918dc",
+  "dao_proposal": "28c6d92fd131c81c322bf3736f3c2c04b5f2646f90d7ac781146bb4d183b9a3f",
+  "dao_vote_lockup": "68d4763ec36064c56d138739b52c98eb4d8f74f31fb13fe1abc767d2f791f2bd",
+  "dao_member_lockup": "554af9dccb11b3e13a72f05b49f95de71f92b5b00bd692d56739b49d891ffb2e",
+  "dao_council": "43aa5a9837716cf0ded2d3acecc101cfcfd549578a55e07fea0a551925f80590",
+  "p2_dao_vault": "96600fdd7ca245d2b7f6c86efbfc66fe88b9adc4881a0e8d04cff589db4919af",
+  "dao_vault_payout": "1e88fa27b8b2b4c2957653171ac6aa0fbeccf377f35e286b8ace2f69c2a7455e",
+  "dao_gov_tail": "faaf57e2949b673ebfed5280eed3c11b9517fcc175493ec6c6efe27eaf6afcc4",
+  "dao_mint_eve": "e745920ceeb98b7692c2689944d9230b3f919861466db4509caa7b3abf8e3b2c",
+  "dao_allowance": "6dd0fb9f29228d950accfda32740be5bc0540bbe1817bd6cb6966000d05e9bd6",
+  "dao_registry": "f49d1e206948c7cb6c9f5460648e0a3299efac995410b74e24b599738fe23131",
+  "dao_escrow": "3fd2d32bc7d9dc6a17729ada301a1be62d0bcdd121661b698ae9776181e84c30",
+  "dao_shrincs_member": "13bc482898ecc791b35701490d341add1a90dc64d6e208c82cd7e16d319e7787"
 }

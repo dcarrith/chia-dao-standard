@@ -32,38 +32,37 @@
 ; ===========================================================================
 (mod (M MEMBERS_ROOT delegated_puzzle delegated_solution member_proof)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
 
-  ; Returns (root_hash signer_count member_conditions).
-  (defun walk (dph node)
+  ; Threads `acc_conds` right-to-left and returns balanced `#(root_hash signer_count conds)`.
+  (defun walk (dph node acc_conds)
     (if (l node)
         (if (f node)
             ; branch (left . right)
             (assign
-              (lh lc lconds) (walk dph (f node))
-              (rh rc rconds) (walk dph (r node))
-              (list (sha256 2 lh rh) (+ lc rc) (merge_lists lconds rconds))
+              #(rh rc rconds) (walk dph (r node) acc_conds)
+              #(lh lc lconds) (walk dph (f node) rconds)
+              (c (sha256 2 lh rh) (c (+ lc rc) lconds))
             )
             ; revealed leaf (() member_puzzle . member_solution)
-            (list (sha256 1 (sha256tree (f (r node))))
-                  1
-                  (a (f (r node)) (c dph (r (r node)))))
+            (c (sha256 1 (sha256tree (f (r node))))
+               (c 1 (merge_lists (a (f (r node)) (c dph (r (r node)))) acc_conds)))
         )
         ; pruned subtree
-        (if (= (strlen node) 32)
-            (list node 0 ())
+        (if (b32 node)
+            (c node (c 0 acc_conds))
             (x "council: bad pruned node")
         )
     )
   )
 
   (assign
-    dph (sha256tree delegated_puzzle)
-    (root count member_conds) (walk dph member_proof)
+    #(root count all_conds)
+      (walk (sha256tree delegated_puzzle) member_proof (a delegated_puzzle delegated_solution))
     (if (all (= root MEMBERS_ROOT) (> M 0) (not (> M count)))
-        (merge_lists member_conds (a delegated_puzzle delegated_solution))
+        all_conds
         (x "council: threshold not met")
     )
   )

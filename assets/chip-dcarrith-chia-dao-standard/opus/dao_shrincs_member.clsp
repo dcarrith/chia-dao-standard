@@ -1,0 +1,38 @@
+; dao_shrincs_member.clsp
+; ===========================================================================
+; CHIP-0043 (MIPS) post-quantum SHRINCS member puzzle for `dao_council`
+; (Council, Fiduciary Guardian, 1p1v Registrar, and Escrow Arbiter singletons).
+;
+; Drop-in post-quantum (or hybrid classical + post-quantum M-of-N) leaf member
+; puzzle following the exact CHIP-0043 `secp256r1_member` / `secp256k1_member`
+; convention:
+;   * Curried:  PUBLIC_KEY (48-byte SHRINCS key: pk_seed[16] || sl_root[16] || sf_root[16])
+;   * Solution: (Delegated_Puzzle my_id signature)
+;               (when invoked by `dao_council`, `Delegated_Puzzle` is supplied on-chain as
+;               `(sha256tree delegated_puzzle)` and `member_solution` is `(my_id signature)`)
+;
+; Signs `MESSAGE_HASH = (sha256 Delegated_Puzzle my_id)` (with SHRINCS `ctx = b""`)
+; and returns `((ASSERT_MY_COIN_ID my_id))`, binding the signature to both the
+; exact delegated puzzle and the exact spending singleton/vault coin ID.
+;
+; Supports both SHRINCS verification paths under the same 48-byte PUBLIC_KEY:
+;   1. Stateful FXMSS/WOTS+C (`HEIGHT < 255`, 548..4,619 B signature, ~4.4M..9.6M CLVM cost)
+;   2. Stateless SLH-DSA fallback (`HEIGHT = 255`, 5,777 B signature, ~27.5M..28.4M CLVM cost)
+;
+; Because `dao_council` commits member puzzles inside a binary Merkle root
+; (`MEMBERS_ROOT`), unrevealed `dao_shrincs_member` backup leaves cost 0 extra
+; bytes on routine classical spends, while enabling quantum-safe recovery or
+; hybrid 2-of-2 `(passkey_member + dao_shrincs_member)` Clear-Signing today.
+; ===========================================================================
+(mod (PUBLIC_KEY Delegated_Puzzle my_id signature)
+
+  (include *standard-cl-26*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+  (include shrincs.clib)
+
+  (if (all (b32 Delegated_Puzzle) (b32 my_id))
+      (c (list ASSERT_MY_COIN_ID my_id)
+         (shrincs_verify PUBLIC_KEY (sha256 Delegated_Puzzle my_id) signature))
+      (x "shrincs_member: bad message or coin_id"))
+)

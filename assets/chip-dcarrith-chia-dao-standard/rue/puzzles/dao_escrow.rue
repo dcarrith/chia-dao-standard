@@ -10,7 +10,7 @@
 // lineage (`parent_check`) so decoy suffix coins cannot intercept mode-0x12
 // messages.
 //
-// Migrated from puzzles/opus/dao_escrow.clsp.
+// Migrated from puzzles/opus/dao_escrow.clsp (optimized for Rue 0.13.1).
 // Curried:  MOD_HASH  CONFIG  SCHEDULE
 // Solution: (my_amount action args)
 // ===========================================================================
@@ -60,27 +60,16 @@ struct LocatedScheduleState {
     ...suffix: List<Tranche>,
 }
 
-fn self_inner_ph(
-    mod_hash: Bytes32,
-    config: EscrowConfig,
-    schedule: List<Tranche>,
-) -> Bytes32 {
-    curry_tree_hash(
-        mod_hash,
-        [tree_hash_atom(mod_hash), tree_hash(config), tree_hash(schedule)],
-    )
+fn self_inner_ph(mod_hash: Bytes32, config: EscrowConfig, schedule: List<Tranche>) -> Bytes32 {
+    curry_tree_hash(mod_hash, [tree_hash_atom(mod_hash), tree_hash(config), tree_hash(schedule)])
 }
 
 fn schedule_total(expiry: Int, schedule: List<Tranche>) -> Int {
-    if schedule is nil {
-        return 0;
+    for t in schedule fold total = 0 {
+        assert (t.amount > 0) & (t.unlock_seconds > -1) & (expiry > t.unlock_seconds),
+            "escrow: bad tranche";
+        t.amount + total
     }
-    let t = schedule.first;
-    let valid = (t.amount > 0) && (t.unlock_seconds > -1) && (expiry > t.unlock_seconds);
-    if !valid {
-        raise "escrow: bad tranche";
-    }
-    t.amount + schedule_total(expiry, schedule.rest)
 }
 
 fn locate(
@@ -90,9 +79,7 @@ fn locate(
     prev_amount: Int,
     my_amount: Int,
 ) -> LocatedScheduleState {
-    if schedule is nil {
-        raise "escrow: amount matches no schedule state";
-    }
+    assert !(schedule is nil), "escrow: amount matches no schedule state";
     if remaining == my_amount {
         return LocatedScheduleState { idx, prev_amount, suffix: schedule };
     }
@@ -104,6 +91,7 @@ fn parent_check(
     prev_amount: Int,
     my_amount: Int,
     lineage: EscrowLineage | nil,
+    tail: List<Condition>,
 ) -> List<Condition> {
     if prev_amount != 0 {
         let lin = unchecked_cast::<EscrowLineage>(lineage);
@@ -112,18 +100,15 @@ fn parent_check(
             AssertMyParentId {
                 parent_id: coinid(lin.parent_parent_id, lin.my_outer_ph, my_amount + prev_amount),
             },
+            ...tail,
         ];
     }
-    nil
+    tail
 }
 
 fn receive_escrow_msg(mode: Int, msg: Bytes32, sender_ph: Bytes32) -> Condition {
-    if (mode == MSG_PUZZLE_TO_PUZZLE) || (mode == MSG_PUZZLE_TO_COIN) {
-        return ReceiveMessage {
-            mode,
-            message: msg,
-            sender: [sender_ph],
-        };
+    if (mode == MSG_PUZZLE_TO_PUZZLE) | (mode == MSG_PUZZLE_TO_COIN) {
+        return ReceiveMessage { mode, message: msg, sender: [sender_ph] };
     }
     raise "escrow: bad message mode";
 }
@@ -137,10 +122,12 @@ fn approval(
     idx: Int,
 ) -> Condition {
     let is_treasury = approver_id == treasury_id;
-    let is_arbiter = if arbiter_id is Bytes32 { approver_id == arbiter_id } else { false };
-    if !(is_treasury || is_arbiter) {
-        raise "escrow: approver is not the arbiter or the treasury";
-    }
+    let is_arbiter = if arbiter_id is Bytes32 {
+        approver_id == arbiter_id
+    } else {
+        false
+    };
+    assert is_treasury | is_arbiter, "escrow: approver is not the arbiter or the treasury";
     receive_escrow_msg(
         mode,
         sha256("chia-dao-v1-escrow-release" + tree_hash_atom(idx as Bytes)),
@@ -156,13 +143,21 @@ fn release(
     args: Any,
     state: LocatedScheduleState,
 ) -> List<Condition> {
-    if state.suffix is nil {
-        raise "escrow: amount matches no schedule state";
-    }
+    assert !(state.suffix is nil), "escrow: amount matches no schedule state";
     let current = state.suffix.first;
     let remainder = my_amount - current.amount;
 
-    let (approval_conds, lineage) = if current.needs_approval {
+    let tail0: List<Condition> = if remainder != 0 {
+        [CreateCoin {
+            puzzle_hash: self_inner_ph(mod_hash, config, schedule),
+            amount: remainder,
+            memos: Memos { value: [config.treasury_id] },
+        }]
+    } else {
+        nil
+    };
+
+    let (tail1, lineage): (List<Condition>, EscrowLineage | nil) = if current.needs_approval {
         let m_args = unchecked_cast::<MilestoneReleaseArgs>(args);
         (
             [
@@ -174,29 +169,18 @@ fn release(
                     m_args.mode,
                     state.idx,
                 ),
+                ...tail0,
             ],
             m_args.lineage,
         )
     } else {
-        (nil, unchecked_cast::<EscrowLineage | nil>(args))
+        (tail0, unchecked_cast::<EscrowLineage | nil>(args))
     };
 
-    let unlock_conds: List<Condition> = if current.unlock_seconds != 0 {
-        [AssertSecondsAbsolute { seconds: current.unlock_seconds }]
+    let tail2: List<Condition> = if current.unlock_seconds != 0 {
+        [AssertSecondsAbsolute { seconds: current.unlock_seconds }, ...tail1]
     } else {
-        nil
-    };
-
-    let remainder_conds: List<Condition> = if remainder != 0 {
-        [
-            CreateCoin {
-                puzzle_hash: self_inner_ph(mod_hash, config, schedule),
-                amount: remainder,
-                memos: Memos { value: [config.treasury_id] },
-            },
-        ]
-    } else {
-        nil
+        tail1
     };
 
     [
@@ -206,10 +190,7 @@ fn release(
             amount: current.amount,
             memos: Memos { value: [config.beneficiary_ph] },
         },
-        ...merge_list(
-            parent_check(state.prev_amount, my_amount, lineage),
-            merge_list(unlock_conds, merge_list(approval_conds, remainder_conds)),
-        ),
+        ...parent_check(state.prev_amount, my_amount, lineage, tail2),
     ]
 }
 
@@ -225,12 +206,10 @@ export fn main(
     let valid_cfg = ((config.treasury_id as Bytes).length == 32)
         && arbiter_ok
         && ((config.beneficiary_ph as Bytes).length == 32)
-        && ((config.refund_ph as Bytes).length == 32)
-        && is_canonical_int(config.expiry)
-        && (config.expiry > 0);
-    if !valid_cfg {
-        raise "escrow: misconfigured";
-    }
+            & ((config.refund_ph as Bytes).length == 32)
+            & is_canonical_int(config.expiry)
+            & (config.expiry > 0);
+    assert valid_cfg, "escrow: misconfigured";
 
     let refund = CreateCoin {
         puzzle_hash: config.refund_ph,
@@ -239,9 +218,7 @@ export fn main(
     };
 
     if action == ACT_EXPIRE {
-        if !(args is nil) {
-            raise "escrow: bad args";
-        }
+        assert args is nil, "escrow: bad args";
         return [
             AssertMyAmount { amount: my_amount },
             AssertSecondsAbsolute { seconds: config.expiry },
@@ -268,7 +245,7 @@ export fn main(
                 singleton_puzzle_hash(config.treasury_id, c_args.treasury_inner_ph),
             ),
             refund,
-            ...parent_check(state.prev_amount, my_amount, c_args.lineage),
+            ...parent_check(state.prev_amount, my_amount, c_args.lineage, nil),
         ];
     }
 

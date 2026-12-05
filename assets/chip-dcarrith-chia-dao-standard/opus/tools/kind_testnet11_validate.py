@@ -224,7 +224,7 @@ def build_lifecycle_bundles(
     funding_sk: Any | None,
     base_height: int,
     base_timestamp: int,
-    seed_tag: str = "chia-dao-standard-testnet11-v1",
+    seed_tag: str = "antissnris-testnet11-v1",
     voting_start_offset: int = 1,
     voting_blocks: int = 1,
     b2_birth_height: int | None = None,
@@ -336,7 +336,7 @@ def build_lifecycle_bundles(
     esc.coin = Coin(coin_id(vc), esc.ph, 100)
     sim.push([esc.spend(1)])
     prop = dao.propose(
-        mk_payload(conds=[[1, b"chia-dao-v1-testnet11-verified"]]),
+        mk_payload(conds=[[1, b"chia-dao-v1-antissnris-testnet11-verified"]]),
         proposer_ph,
         start_delay=voting_start_offset,
         voting_blocks=voting_blocks,

@@ -15,7 +15,7 @@
 ; ===========================================================================
 (mod (CHANGE_PH PAYMENTS my_amount)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
 
   (defun pay (payments total conds)
@@ -23,16 +23,16 @@
         (assign (ph amount memos) (f payments)
           (if (> amount 0)
               (pay (r payments) (+ total amount)
-                   (c (if memos (list CREATE_COIN ph amount memos) (list CREATE_COIN ph amount)) conds))
+                   (c (c CREATE_COIN (c ph (c amount (if memos (list memos) ())))) conds))
               (x "payout: non-positive amount")
           )
         )
-        (list total conds)
+        (c total conds)
     )
   )
 
   (assign
-    (total conds) (pay PAYMENTS 0 ())
+    (total . conds) (pay PAYMENTS 0 ())
     change (- my_amount total)
     (if (> change -1)
         (c (list ASSERT_MY_AMOUNT my_amount)

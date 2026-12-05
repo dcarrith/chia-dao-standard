@@ -52,15 +52,13 @@ export fn main(
 ) -> List<Condition> {
     let my_parent = call.truths.my_coin_info.parent_coin_info;
     let my_amount = call.truths.my_coin_info.amount;
-    let supply_change = (if call.parent_is_cat { 0 } else { my_amount }) + call.delta;
+    let supply_change = inline if call.parent_is_cat { 0 } else { my_amount } + call.delta;
 
     let authorized = if supply_change != 0 {
         if call.parent_is_cat {
             true
         } else if !(eve_parent_ph is nil) {
-            if (eve_parent_ph as Bytes).length != 32 {
-                raise "gov_tail: bad eve_parent_ph";
-            }
+            assert (eve_parent_ph as Bytes).length == 32, "gov_tail: bad eve_parent_ph";
             let vp = unchecked_cast::<Bytes32>(call.tail_solution.vault_parent_id);
             my_parent == coinid(vp, eve_parent_ph, call.tail_solution.vault_amount)
         } else {
@@ -70,17 +68,13 @@ export fn main(
         false
     };
 
-    if !authorized {
-        raise "gov_tail: unauthorized supply change";
-    }
+    assert authorized, "gov_tail: unauthorized supply change";
 
-    [
-        ReceiveMessage {
-            mode: MSG_SUPPLY_MODE,
-            message: sha256("chia-dao-v1-supply" + (supply_change as Bytes)),
-            sender: [singleton_puzzle_hash(treasury_id, call.tail_solution.treasury_inner_ph), 1],
-        },
-    ]
+    [ReceiveMessage {
+        mode: MSG_SUPPLY_MODE,
+        message: sha256("chia-dao-v1-supply" + (supply_change as Bytes)),
+        sender: [singleton_puzzle_hash(treasury_id, call.tail_solution.treasury_inner_ph), 1],
+    }]
 }
 
 test fn test_gov_tail_membership_mint() {

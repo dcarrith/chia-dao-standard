@@ -45,7 +45,7 @@ export struct AbsorbedArgs {
 
 struct AbsorbResult {
     total: Int,
-    sends: List<Condition>,
+    ...sends: List<Condition>,
 }
 
 fn absorb_messages(
@@ -69,12 +69,7 @@ fn absorb_messages(
     absorb_messages(my_puzzle_hash, siblings.rest, total + sib.amount, [msg, ...conds])
 }
 
-export fn main(
-    mod_hash: Bytes32,
-    treasury_id: Bytes32,
-    action: Int,
-    args: Any,
-) -> List<Condition> {
+export fn main(mod_hash: Bytes32, treasury_id: Bytes32, action: Int, args: Any) -> List<Condition> {
     if action == ACTION_TREASURY {
         let t_args = unchecked_cast::<TreasurySpendArgs>(args);
         let delegated_conds = t_args.delegated_puzzle(...t_args.delegated_solution);
@@ -90,9 +85,7 @@ export fn main(
 
     if action == ACTION_ABSORB {
         let a_args = unchecked_cast::<AbsorbArgs>(args);
-        if a_args.siblings is nil {
-            raise "vault: nothing to absorb";
-        }
+        assert !(a_args.siblings is nil), "vault: nothing to absorb";
         let res = absorb_messages(a_args.my_puzzle_hash, a_args.siblings, a_args.my_amount, nil);
         let my_inner_ph = curry_tree_hash(
             mod_hash,

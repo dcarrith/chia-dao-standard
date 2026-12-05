@@ -32,23 +32,20 @@
 ; tail_solution: (treasury_inner_ph vault_parent_id vault_amount)
 ;   vault_* are only needed for an eve mint when EVE_PARENT_PH is set; otherwise pass ().
 ; ===========================================================================
-(mod (TREASURY_ID EVE_PARENT_PH Truths parent_is_cat lineage_proof delta inner_conditions tail_solution)
+(mod (TREASURY_ID EVE_PARENT_PH (_ _ my_parent _ my_amount . _) parent_is_cat _ delta _
+      (treasury_inner_ph vault_parent_id vault_amount))
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
 
   (assign
-    my_coin_info (r (r Truths))              ; (parent puzzle_hash amount)
-    my_parent (f my_coin_info)
-    my_amount (f (r (r my_coin_info)))
-    (treasury_inner_ph vault_parent_id vault_amount) tail_solution
     supply_change (+ (if parent_is_cat 0 my_amount) delta)
     (if (if supply_change
             (if parent_is_cat
                 1
                 (if EVE_PARENT_PH
-                    (if (= (strlen EVE_PARENT_PH) 32)
+                    (if (b32 EVE_PARENT_PH)
                         (= my_parent (coinid vault_parent_id EVE_PARENT_PH vault_amount))
                         (x "gov_tail: bad eve_parent_ph"))
                     1))

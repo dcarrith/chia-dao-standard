@@ -31,6 +31,7 @@ PUZZLES = [
     "dao_allowance",
     "dao_registry",
     "dao_escrow",
+    "dao_shrincs_member",
 ]
 
 

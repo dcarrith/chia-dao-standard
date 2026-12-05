@@ -23,23 +23,20 @@ fn create_outputs(
     tail_solution: Any,
 ) -> List<CatInnerCondition> {
     if outputs is nil {
-        return [
-            RunTailCondition {
-                tail_reveal,
-                tail_solution,
-            },
-        ];
+        return [RunTailCondition { tail_reveal, tail_solution }];
     }
 
     let first = outputs.first;
-    if !(first.amount > 0) {
-        raise "mint_eve: non-positive amount";
-    }
+    assert first.amount > 0, "mint_eve: non-positive amount";
 
     let coin_cond = CreateCoin {
         puzzle_hash: first.inner_puzzle_hash,
         amount: first.amount,
-        memos: if first.memos is nil { nil } else { Memos { value: first.memos } },
+        memos: if first.memos is nil {
+            nil
+        } else {
+            Memos { value: first.memos }
+        },
     };
 
     [coin_cond, ...create_outputs(outputs.rest, tail_reveal, tail_solution)]

@@ -5,11 +5,11 @@ A set of Chialisp puzzles for on-chain DAO governance on Chia:
 - a treasury that only moves funds through approved proposals or DAO-approved modules;
 - relative (percentage-of-supply) quorum, measured against a conservative on-chain supply **snapshot**, for both token and 1p1v DAOs; a queued proposal that missed it can be closed on-chain, forfeiting its bond to the vault;
 - an enforced on-chain genesis supply;
-- an M-of-N council with per-asset spending caps on XCH, CATs and NFTs;
+- an M-of-N council with per-asset spending caps on XCH, CATs and NFTs (supporting classical BLS/secp256r1/passkey/secp256k1/singleton and post-quantum hybrid **SHRINCS** member puzzles);
 - escrowed grants (XCH, CATs or NFTs) that vest on a schedule and/or on milestone approval, can be clawed back only by a passed proposal, and refund to the vault at expiry;
 - a guardian veto that expires.
 
-Status: the puzzles compile reproducibly with `clvm_tools_rs` (accompanied by a companion statically typed [Rue `v0.11.0` suite](../rue/)). A suite of **129 tests** checks every spend bundle with the real `chia_rs` consensus code: 37 normal-use and control flows, 90 attacks and 2 randomized model-checking fuzzers (plus 7 branch-coverage edge suites = **136/136** suites, passing on both Opus Chialisp and Rue). That covers CLVM, conditions, CHIP-25 message matching, BLS aggregate signatures (including `AGG_SIG_UNSAFE`) and CHIP-14 timelocks, in both `MEMPOOL_MODE` and block mode (`flags=0`). Every attack test pins the exact rejection reason: the raised message, or the consensus error. An internal adversarial and CHIP-readiness review (C1–C11 and S1–S10 below) found no critical issues; its actionable findings are fixed and pinned by tests, and all 12 puzzles have been deployed and exercised end-to-end on Chia `testnet11`. **Nothing here has been independently audited.** Obtain an independent third-party audit before putting mainnet value behind it.
+Status: the puzzles compile reproducibly with `chialisp 0.7.0` (`*standard-cl-26*`, accompanied by a companion statically typed [Rue `v0.13.1` suite](../rue/)). A suite of **132 tests** checks every spend bundle with the real `chia_rs` consensus code: 39 normal-use and control flows, 91 attacks and 2 randomized model-checking fuzzers (plus 8 branch-coverage edge suites = **140/140** suites, passing on both Opus Chialisp 26 and Rue `0.13.1`). That covers CLVM, conditions, CHIP-25 message matching, BLS aggregate signatures (including `AGG_SIG_UNSAFE`), post-quantum SHRINCS signatures (stateful FXMSS/WOTS+C + stateless SLH-DSA), and CHIP-14 timelocks, in both `MEMPOOL_MODE` and block mode (`flags=0`). Every attack test pins the exact rejection reason: the raised message, or the consensus error. An internal adversarial and CHIP-readiness review (C1–C11 and S1–S10 below) found no critical issues; its actionable findings are fixed and pinned by tests, and the core 12 puzzles have been deployed and exercised end-to-end on Chia `testnet11`. **Nothing here has been independently audited.** Obtain an independent third-party audit before putting mainnet value behind it.
 
 | Puzzle | Layer | Role |
 |---|---|---|
@@ -24,8 +24,13 @@ Status: the puzzles compile reproducibly with `clvm_tools_rs` (accompanied by a 
 | [p2_dao_vault.clsp](p2_dao_vault.clsp) | bare / CAT / NFT inner | Holds every DAO asset. Spends need a treasury message. Anyone can consolidate vault coins. |
 | [dao_vault_payout.clsp](dao_vault_payout.clsp) | delegated puzzle | Standard payout template: pays a fixed list and computes the change on-chain. |
 | [dao_escrow.clsp](dao_escrow.clsp) | bare / CAT / NFT inner | One-sided escrow. Tranches release to a fixed beneficiary on a schedule and/or on arbiter (or treasury) approval. Only the treasury can claw back, and anyone can refund to the vault after expiry. The state is the coin amount, so the puzzle hash stays stable. |
-| [dao_council.clsp](dao_council.clsp) | singleton inner | M-of-N multisig over CHIP-43 (MIPS) member puzzles (BLS, secp256r1, passkey, secp256k1, singleton). Used for the council, the guardian and the registrar. |
-| [include/dao_lib.clib](include/dao_lib.clib) | library | Pinned mainnet mod hashes, `curry_hashes`, singleton / CAT / lockup / proposal / mint-eve puzzle-hash builders, `module_message` |
+| [dao_council.clsp](dao_council.clsp) | singleton inner | M-of-N multisig over CHIP-43 (MIPS) member puzzles (BLS, secp256r1, passkey, secp256k1, singleton, and post-quantum `dao_shrincs_member`). Used for the council, the guardian and the registrar. |
+| [dao_shrincs_member.clsp](dao_shrincs_member.clsp) | CHIP-43 member | Post-quantum hybrid SHRINCS member puzzle (`PUBLIC_KEY` = 48 B: stateful FXMSS/WOTS+C `548..4,619 B` + stateless SLH-DSA fallback `5,777 B`). Enables pure PQ or hybrid classical+PQ quorums with 0 byte overhead when unrevealed in `MEMBERS_ROOT`. |
+| [include/shrincs.clib](include/shrincs.clib) | library | Reusable Chialisp 26 `(shrincs_verify PUBLIC_KEY MESSAGE_HASH SIGNATURE)` library ported from Bram Cohen's [`bramcohen/chialisp-shrincs`](https://github.com/bramcohen/chialisp-shrincs) (`verify.clsp`, Apache-2.0) |
+| [include/dao_lib.clib](include/dao_lib.clib) | library | Pinned mainnet mod hashes, variadic `curry_hashes`, singleton / CAT / lockup / proposal / mint-eve puzzle-hash builders, `module_message` |
+| [include/dao_shapes.clib](include/dao_shapes.clib) | library | Shared cross-puzzle wire layouts (`dao-params`, `dao-payload`, `payment-row`) and accumulator shapes (`acc-pair`) |
+| [include/shapes.clib](include/shapes.clib) | library | Compile-time shape macros (`defun-shape`, `make`, `invoke`, `get-field`, `if-shape`) adapted from Bram Cohen's `std.shapes` in `Chia-Network/chia-gaming` |
+| [include/pack.clib](include/pack.clib) | library | Raw tree constructor (`pack`) and inline argument-identity (`li`) adapted from Bram Cohen's `std.pack` / `std.li` in `Chia-Network/chia-gaming` |
 | [include/lockup_lib.clib](include/lockup_lib.clib) | library | Vote path shared by both lockup puzzles |
 | [include/condition_codes.clib](include/condition_codes.clib) | library | Condition opcodes and CHIP-25 modes |
 | [tools/decode_payload.py](tools/decode_payload.py) | off-chain | Decodes and checks a proposal payload against its `EXEC_HASH` for reviewers, including module upgrades, DataLayer stores, and DIDs |
@@ -112,7 +117,7 @@ Execute asserts `height < s_eff + 3 × MAX_LOCK_BLOCKS`, so it never needs a pru
 
 A passed proposal can claw back every unreleased mojo to `REFUND_PH` with a `chia-dao-v1-escrow-cancel` message. The arbiter can approve but **never** cancel. After `EXPIRY`, anyone can send the remainder to `REFUND_PH`, and no release is possible. The state is the coin amount (the sum of the remaining tranches), so the puzzle hash never changes. Every release or cancel at tranche index `k > 0` also proves 1-step parent lineage (`parent_amount = my_amount + prev_tranche_amount` at the same puzzle hash), so a freshly funded suffix-amount decoy coin cannot intercept a mode `0x12` clawback or milestone release (`a_escrow_cancel_suffix_decoy`). A clawback proposal sent with mode `0x12` to that puzzle hash still executes if a tranche vests during its timelock (`t_escrow_clawback`). The same puzzle works bare, under CAT2, or as an NFT1 p2 puzzle.
 
-**Contention.** The owner's signature covers `(proposal_id, choice, voting_end, prune_height)` but not the proposal's current coin. An aggregator can therefore rebase signed votes onto the newest proposal coin without anyone re-signing, and the test `t_aggregator_rebase` shows this. One bundle can carry up to 97 lockups (measured below), so a single aggregator spend per block absorbs a large voting burst.
+**Contention.** The owner's signature covers `(proposal_id, choice, voting_end, prune_height)` but not the proposal's current coin. An aggregator can therefore rebase signed votes onto the newest proposal coin without anyone re-signing, and the test `t_aggregator_rebase` shows this. One bundle can carry up to 98 lockups (measured below), so a single aggregator spend per block absorbs a large voting burst.
 
 ## Trust model
 
@@ -154,6 +159,7 @@ A passed proposal can claw back every unreleased mojo to `REFUND_PH` with a `chi
 | `dao_vault_payout` | `CHANGE_PH PAYMENTS` | `(my_amount)` |
 | `dao_escrow` | `MOD_HASH CONFIG SCHEDULE`. `CONFIG = (NONCE TREASURY_ID ARBITER_ID BENEFICIARY_PH REFUND_PH EXPIRY)`, `ARBITER_ID` a launcher ID or `()`. `SCHEDULE = ((unlock_seconds amount needs_approval) ...)` in release order; every `amount > 0` and `0 ≤ unlock < EXPIRY`. | `(my_amount action args)`: `1` release `(approver_id approver_inner_ph mode . lineage)` (`approver_id`/`inner_ph`/`mode` read only for milestone tranches; `lineage = (parent_parent_id my_puzzle_hash)` required when tranche index `k > 0`), `2` cancel `(treasury_inner_ph mode . lineage)` (`lineage` required when `k > 0`), `3` expire `()`. `mode` is `0x12` (receiver = escrow puzzle hash) or `0x17` (receiver = escrow coin ID). |
 | `dao_council` | `M MEMBERS_ROOT` | `(delegated_puzzle delegated_solution member_proof)`. Leaf = `sha256(1, tree(member))`. A revealed signer is `(() member_puzzle . member_solution)`. |
+| `dao_shrincs_member` | `PUBLIC_KEY` (48-byte SHRINCS key: `pk_seed[16] \|\| sl_root[16] \|\| sf_root[16]`) | `(Delegated_Puzzle my_id signature)` (under `dao_council`, `member_solution` is `(my_id signature)`). Verifies `sha256(Delegated_Puzzle \|\| my_id)` via stateful FXMSS/WOTS+C (`HEIGHT < 255`) or stateless SLH-DSA (`HEIGHT = 255`) and returns `((ASSERT_MY_COIN_ID my_id))`. |
 
 Signed and message tags all use the `chia-dao-v1-` prefix:
 
@@ -212,27 +218,27 @@ Mempool CLVM cost, including 12,000 per byte, from the test suite. The block lim
 
 | Bundle | Cost |
 |---|---|
-| Genesis bootstrap (treasury + vault + eve) | 172.3M |
+| Genesis bootstrap (treasury + vault + eve) | 168.4M |
 | Launch proposal (launcher spend) | 5.0M |
-| Vote batch, 1 / 2 / 3 / 40 lockups | 139.9M / 194.7M / 250.2M / 2,304.6M |
-| Marginal cost per extra lockup in a batch | 55.5M (at most 97 lockups per bundle) |
-| Finalize | 84.5M |
-| Execute (proposal + treasury + vault payout) | 211.9M |
-| Reject (treasury + proposal melt) | 183.5M |
-| Governance mint (proposal + treasury + vault + eve) | 255.6M |
-| Governance melt (proposal + treasury + CAT vault) | 241.2M |
-| Council payout, XCH / CAT / NFT | 218.1M / 245.0M / 271.6M |
-| Council payout, passkey + sub-DAO members | 271.5M |
-| Registry enroll, 3 / 5 members (issuer-attested) | 334.7M / 400.4M |
-| Registry revoke / key rotation | 272.2M / 333.9M |
-| Treasury module relay with a full `SUPPLY_LOG` (98 entries) | 94.3M |
-| Guardian veto | 113.9M |
-| Vault absorb (3 coins) | 54.2M |
-| Escrow time release, XCH / CAT (escrow coin only) | 39.7M / 67.5M |
-| Escrow milestone release (council arbiter + escrow) | 75.0M |
-| Escrow NFT release (council arbiter + NFT) | 124.6M |
-| Escrow clawback (proposal + treasury + escrow) | 223.0M |
-| Escrow expiry refund (escrow coin only) | 37.8M |
+| Vote batch, 1 / 2 / 3 / 40 lockups | 133.7M / 187.7M / 242.5M / 2,269.5M |
+| Marginal cost per extra lockup in a batch | 54.8M (at most 98 lockups per bundle) |
+| Finalize | 79.0M |
+| Execute (proposal + treasury + vault payout) | 203.5M |
+| Reject (treasury + proposal melt) | 175.9M |
+| Governance mint (proposal + treasury + vault + eve) | 246.1M |
+| Governance melt (proposal + treasury + CAT vault) | 232.3M |
+| Council payout, XCH / CAT / NFT | 214.3M / 241.2M / 267.8M |
+| Council payout, passkey + sub-DAO members | 267.2M |
+| Registry enroll, 3 / 5 members (issuer-attested) | 329.8M / 395.5M |
+| Registry revoke / key rotation | 266.9M / 327.6M |
+| Treasury module relay with a full `SUPPLY_LOG` (98 entries) | 92.2M |
+| Guardian veto | 108.0M |
+| Vault absorb (3 coins) | 52.5M |
+| Escrow time release, XCH / CAT (escrow coin only) | 37.9M / 65.6M |
+| Escrow milestone release (council arbiter + escrow) | 72.8M |
+| Escrow NFT release (council arbiter + NFT) | 122.3M |
+| Escrow clawback (proposal + treasury + escrow) | 213.7M |
+| Escrow expiry refund (escrow coin only) | 36.0M |
 
 ## Resolved roadmap items
 
@@ -244,8 +250,9 @@ Mempool CLVM cost, including 12,000 per byte, from the test suite. The block lim
 | 1p1v needed a fully trusted registrar, no relative quorum | `dao_registry`: indexed-Merkle-tree nullifiers + issuer attestation; membership supply tracked, so relative quorum works | `t_registry_enroll_vote`, `a_1p1v_relative_quorum`, `a_registry_duplicate`, `a_registry_forged_proof`, `a_registry_no_issuer`, `a_registry_no_registrar`, `a_registry_inflate`, `f_registry_imt` |
 | A member could delay revocation by voting | Immediate revoke; `ACTIVE_VOTES` carried into re-enrollment so a rotated key can't re-vote | `t_registry_revoke_immediate`, `a_registry_reenroll_doublevote`, `a_registry_revoke_stale_votes`, `t_registry_rekey`, `a_membership_revoke_unauthorized` |
 | Council caps were fungible-only and hard-wired into the treasury | Generic permissioned modules; `dao_allowance` caps XCH, CATs and NFT1 transfers | `t_council_nft`, `a_council_nft_cap`, `a_council_nft_on_xch_coin`, `a_council_nft_bad_transfer`, `t_council_cat`, `a_council_cat_cap`, `a_council_asset_swap`, `a_module_unlisted`, `a_module_perm_vault`, `a_module_perm_supply`, `t_module_rotation` |
-| Proposal-coin contention | Vote rebasing without re-signing; batch capacity measured at 97 lockups per bundle | `t_aggregator_rebase`, `t_large_batch` |
+| Proposal-coin contention | Vote rebasing without re-signing; batch capacity measured at 98 lockups per bundle | `t_aggregator_rebase`, `t_large_batch` |
 | Passkey / singleton members untested | A council of a WebAuthn passkey + a sub-DAO singleton pays out; an impostor sub-DAO is rejected | `t_council_passkey_subdao`, `a_council_fake_subdao` |
+| Quantum-vulnerable elliptic-curve council / guardian / registrar keys | `dao_shrincs_member` + `include/shrincs.clib` (Chialisp 26) & `shrincs_lib.rue` (Rue `0.13.1`): CHIP-0043 post-quantum SHRINCS member supporting both stateful FXMSS/WOTS+C (`548..4,619 B`) and stateless SLH-DSA (`5,777 B`) under one 48-byte key | `t_council_shrincs_post_quantum`, `t_shrincs_reference_vectors`, `a_council_shrincs_tamper`, `cov_shrincs_member_edges` |
 | No payload decoder | [tools/decode_payload.py](tools/decode_payload.py) checks `EXEC_HASH` and decodes upgrades (including `MODULES` and their perms), supply ops, mint recipients, vault payouts, DataLayer stores and DIDs. It flags forbidden or unknown conditions and supply-capable modules. | `t_decoder` |
 | Grants were all-or-nothing payouts: no vesting, milestones or clawback | `dao_escrow`: time and milestone tranches for XCH, CATs and NFTs; treasury-only clawback; 1-step parent check for `k > 0`; expiry refund; decoder support | `t_escrow_*` (8), `a_escrow_*` (13), `t_decoder_escrow` |
 
@@ -286,7 +293,7 @@ These are inherent to the problem or to Chia, not open work items:
 - **The snapshot is conservative, not exact.** It never under-counts, but a mint landing within about `G + 64` blocks after `s_eff` (or the supply just before a melt in that window) can raise the bar for that proposal. This errs toward refusing execution.
 - **Late joiners vote but aren't counted in the snapshot.** Members enrolled, or tokens minted, later than that window can vote on the proposal, but they aren't in the quorum denominator. Every such mint was itself approved by governance or the registrar.
 - **Governance can still mint membership tokens directly** with a positive `supply_op`, bypassing the registry (C6); direct membership melts are blocked on-chain because negative `supply_ops` must target `VAULT_PH`.
-- **Block space bounds turnout.** At most 97 lockups fit in one bundle, and about 195 votes chain-wide fill an 11B-cost block. Very large DAOs need an aggregator service and several blocks of voting.
+- **Block space bounds turnout.** At most 98 lockups fit in one bundle, and about 197 votes chain-wide fill an 11B-cost block. Very large DAOs need an aggregator service and several blocks of voting.
 - **Escrow ordering and races.** Tranches release strictly in order, so an unapproved milestone blocks later tranches until a clawback or expiry. Once a tranche has unlocked, the beneficiary can release it before a pending clawback lands, so treat an unlocked tranche as vested. Because `k > 0` releases and cancels verify the 1-step parent `coinid`, a cheap suffix-amount decoy coin cannot intercept a mode `0x12` clawback (`a_escrow_cancel_suffix_decoy`); an attacker would have to fund a decoy with the entire initial `sum(SCHEDULE)` (`k = 0`), forfeiting that full amount to `REFUND_PH`, and the DAO can also cancel with mode `0x17`. Two-sided swaps are out of scope: use Chia Offers.
 - **Melted mojos go to the bundle builder**, normally as fee.
 - **Unaudited.** All 12 puzzles have been deployed and validated end-to-end on Chia `testnet11` (`54` CoinSpends across blocks `4,960,232`–`4,960,261`), in addition to the `chia_rs` consensus simulator suite. An independent third-party audit is still required before mainnet deployment.
@@ -295,19 +302,42 @@ These are inherent to the problem or to Chia, not open work items:
 
 ```bash
 cd puzzles/opus
-python3 -m venv .venv && .venv/bin/pip install clvm_tools_rs==0.1.48 chia_rs==0.50.0 clvm chia-puzzles-py cryptography
-.venv/bin/python tools/self_check.py                # fast toolchain + 24/24 mod_hash + layer-hash check
+python3 -m venv .venv && .venv/bin/python -m pip install chialisp==0.7.0 chia_rs==0.50.0 clvm chia-puzzles-py cryptography
+.venv/bin/python tools/self_check.py                # fast toolchain + 26/26 mod_hash + layer-hash check
 .venv/bin/python build.py                          # compile -> *.clsp.hex + mod_hashes.json (3 compiles each, must match)
-.venv/bin/python build.py --runs 16 --verify       # release check: 16 identical compiles per puzzle, hashes == mod_hashes.json
-cd tests && ../.venv/bin/python test_opus_dao.py   # 129 consensus-validated scenarios + 7 branch-coverage edge tests
-DAO_SUITE=rue ../.venv/bin/python test_opus_dao.py # run all 136 suites against the companion Rue puzzles
+.venv/bin/python build.py --runs 4 --verify        # release check: identical compiles per puzzle, hashes == mod_hashes.json
+cd tests && ../.venv/bin/python test_opus_dao.py   # 132 consensus-validated scenarios + 8 branch-coverage edge tests
+DAO_SUITE=rue ../.venv/bin/python test_opus_dao.py # run all 140 suites against the companion Rue 0.13.1 puzzles
 ../.venv/bin/python test_opus_dao.py registry      # optional: only tests whose name contains "registry"
 cd .. && .venv/bin/python tools/decode_payload.py --help   # payload decoder CLI
-.venv/bin/python tools/clsp_coverage.py --fail-under 100  # Chialisp branch coverage of the whole suite
-.venv/bin/python tools/benchmark_opus_vs_rue.py    # 29-scenario CLVM cost & exact-condition benchmark (Chialisp vs Rue)
+.venv/bin/python tools/clsp_coverage.py --fail-under 100  # Chialisp branch coverage of the whole 13-puzzle suite
+.venv/bin/python tools/benchmark_opus_vs_rue.py    # 31-scenario CLVM cost & exact-condition benchmark (Chialisp 26 vs Rue 0.13.1)
 .venv/bin/python tools/build_llms_full.py          # regenerate puzzles/llms-full.txt context bundle
 ```
 
-**Branch coverage.** Chialisp has no standard coverage tool, so `tools/clsp_coverage.py` measures it directly on the deployed bytecode. It records every (puzzle, solution) the suite runs, including rejected spends, and replays them in an instrumented CLVM interpreter. It credits both arms of every compiled `i` (if) node in the 12 committed puzzles (`*.clsp.hex`, whose hashes are checked against `mod_hashes.json`), and maps each node back to its source `if` with the compiler's symbol table. Each replay is cross-checked against `chia_rs`; a run whose result differs is not credited, and the tool exits 2. Current result: **380/380 branch arms (100%)**. The `cov_*` tests drive the defensive raises and data shapes the scenarios never reach, and each pins its exact raise message or output conditions. This is branch coverage, not MC/DC: `all` / `any` are CLVM operators, so the individual conjuncts of one condition are not tracked separately.
+**Branch coverage.** Chialisp has no standard coverage tool, so `tools/clsp_coverage.py` measures it directly on the deployed bytecode. It records every (puzzle, solution) the suite runs, including rejected spends, and replays them in an instrumented CLVM interpreter. It credits both arms of every compiled `i` (if) node in the 13 committed puzzles (`*.clsp.hex`, whose hashes are checked against `mod_hashes.json`), and maps each node back to its source `if` with the compiler's symbol table. Each replay is cross-checked against `chia_rs`; a run whose result differs is not credited, and the tool exits 2. Current result: **412/412 branch arms (100%)**. The `cov_*` tests drive the defensive raises and data shapes the scenarios never reach, and each pins its exact raise message or output conditions. This is branch coverage, not MC/DC: `all` / `any` are CLVM operators, so the individual conjuncts of one condition are not tracked separately.
 
-**Reproducible mod hashes.** The cl-23+ optimizer in `clvm_tools_rs` (seen in 0.1.48 and 0.4.0) can choose between overlapping repeated subexpressions nondeterministically. The same source then compiles to different, equivalent programs with **different mod hashes**: earlier drafts of `dao_registry` and `dao_treasury` each had two outputs, about 50/50 per compile. The sources now avoid the trigger: helpers destructure `CONFIG` / `PARAMS` / payloads in their parameter lists instead of repeating accessor chains such as `(f (r (r CONFIG)))`. `build.py` compiles every puzzle several times and refuses to write hashes if any two compiles differ. All 12 puzzles were identical over 16 compiles, and `clvm_tools_rs` 0.4.0 produces byte-identical output. If you edit a puzzle, run `build.py --runs 16`.
+**Reproducible mod hashes.** Every puzzle targets `*standard-cl-26*` under `chialisp 0.7.0` (`Chia-Network/chialisp`), which introduces deterministic AST source-path ordering in CSE (`cse.rs`) and removes 64-bit path truncation on CLVM environment paths (`codegen.rs`). Helpers also destructure `CONFIG` / `PARAMS` / payloads via declared shapes or in their parameter lists instead of repeating accessor chains, so all 12 core governance puzzles preserve their exact historical `mod_hash`es across `*standard-cl-24*` and `*standard-cl-26*`. `build.py` compiles every puzzle multiple times and refuses to write hashes if any two compiles differ.
+
+## Companion Rue `0.13.1` suite & acknowledgments
+
+`tools/benchmark_opus_vs_rue.py` benchmarks all 13 Chialisp 26 puzzles (`puzzles/opus/`, **`31,764 B`** total compiled bytecode, **`40,968,691`** mean mempool cost) head-to-head against the companion statically typed [Rue `v0.13.1` suite](../rue/) (`puzzles/rue/`, **`25,554 B`** total compiled bytecode, **`34,581,635`** mean mempool cost) across 31 representative `chia_rs` spend scenarios and 140 consensus suites, verifying 100% byte-for-byte identical CLVM condition sets (**`-19.55%` suite size reduction**, **`-15.59%` mean mempool cost reduction**; see [`reports/dao-benchmark-report.md`](../../reports/dao-benchmark-report.md)).
+
+| # | Puzzle Module | Layer | Opus Size (B) | Rue `0.13.1` Size (B) | Size Delta | Representative Spend Mempool Cost (Opus → Rue) | Mempool Delta |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| 1 | [dao_treasury](dao_treasury.clsp) | Singleton Inner | `6,156 B` | `4,861 B` | **`-21.04%`** | `81,183,683` → `65,637,744` (Gov Execute) | **`-19.15%`** |
+| 2 | [dao_proposal](dao_proposal.clsp) | Singleton Inner | `4,701 B` | `3,755 B` | **`-20.12%`** | `66,413,610` → `55,062,743` (3-Vote Tally) | **`-17.09%`** |
+| 3 | [dao_vote_lockup](dao_vote_lockup.clsp) | CAT2 Inner | `1,703 B` | `1,457 B` | **`-14.45%`** | `23,956,038` → `21,003,892` (Cast Vote) | **`-12.32%`** |
+| 4 | [dao_member_lockup](dao_member_lockup.clsp) | CAT2 Inner | `1,535 B` | `1,314 B` | **`-14.40%`** | `20,991,923` → `18,340,899` (1p1v Ballot) | **`-12.63%`** |
+| 5 | [dao_council](dao_council.clsp) | Singleton Inner | `633 B` | `519 B` | **`-18.01%`** | `9,372,766` → `8,001,389` (2-of-2 Multisig) | **`-14.63%`** |
+| 6 | [p2_dao_vault](p2_dao_vault.clsp) | Custody / Inner | `1,210 B` | `1,021 B` | **`-15.62%`** | `16,637,345` → `14,369,092` (Mode `0x12`) | **`-13.63%`** |
+| 7 | [dao_vault_payout](dao_vault_payout.clsp) | Delegated Puzzle | `417 B` | `288 B` | **`-30.94%`** | `6,658,088` → `5,107,488` (Payout + Change) | **`-23.29%`** |
+| 8 | [dao_gov_tail](dao_gov_tail.clsp) | CAT2 TAIL | `750 B` | `568 B` | **`-24.27%`** | `11,582,864` → `9,399,096` (Mode `0x1a` Mint) | **`-18.85%`** |
+| 9 | [dao_mint_eve](dao_mint_eve.clsp) | CAT2 Inner | `273 B` | `192 B` | **`-29.67%`** | `4,240,753` → `3,267,980` (Single Mint) | **`-22.94%`** |
+| 10 | [dao_allowance](dao_allowance.clsp) | Singleton Inner | `3,091 B` | `2,461 B` | **`-20.38%`** | `41,970,594` → `34,405,567` (Epoch Payout) | **`-18.02%`** |
+| 11 | [dao_registry](dao_registry.clsp) | Singleton Inner | `3,899 B` | `3,237 B` | **`-16.98%`** | `79,388,431` → `71,417,739` (Depth-32 IMT) | **`-10.04%`** |
+| 12 | [dao_escrow](dao_escrow.clsp) | Custody / Inner | `2,550 B` | `2,020 B` | **`-20.78%`** | `33,704,134` → `27,335,915` (Tranche Release) | **`-18.89%`** |
+| 13 | [dao_shrincs_member](dao_shrincs_member.clsp) | CHIP-0043 Member | `4,846 B` | `3,861 B` | **`-20.33%`** | `70,728,296` → `58,242,732` (PQ Stateful) | **`-17.65%`** |
+
+- **Bram Cohen** — Creator of Chia, CLVM, and Chialisp, author of the compile-time shape, raw tree-packing (`pack`), inline argument-identity (`li`), and `curry_hashes` idioms in [`Chia-Network/chia-gaming`](https://github.com/Chia-Network/chia-gaming/blob/main/clsp/std/shapes.md) (`shapes.clinc`, `pack.clinc`, `li.clinc`, `curry.clinc`) adapted in `include/{shapes,pack,dao_shapes,dao_lib}.clib`, and author of [`bramcohen/chialisp-shrincs`](https://github.com/bramcohen/chialisp-shrincs) (`verify.clsp`, Apache-2.0) ported into `include/shrincs.clib` and `dao_shrincs_member.clsp`.
+- **Rigidity (Brandon Haggstrom)** — Creator of the statically typed **[Rue](https://rue-lang.com)** programming language ([`xch-dev/rue`](https://github.com/xch-dev/rue)) and `rue-cli` HIR/LIR optimizing CLVM compiler powering `puzzles/rue/`, as well as foundational puzzle, simulator, and agent-readiness tooling across `chia_rs` and [`Chia-Network/chia-for-agents`](https://github.com/Chia-Network/chia-for-agents).

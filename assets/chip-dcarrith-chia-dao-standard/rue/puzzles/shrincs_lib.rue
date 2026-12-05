@@ -1,0 +1,339 @@
+// shrincs_lib.rue
+// ===========================================================================
+// Statically typed Rue 0.13.1 port of Bram Cohen's `bramcohen/chialisp-shrincs`
+// (`verify.clsp`, Apache-2.0, commit 285fd6f), pinned to SHRINCS BIP draft
+// revision `a5891ec5b360a732c097e1d6af1ae59515a2560a`.
+//
+// Implements post-quantum hybrid hash-based signature verification over pure
+// SHA-256 tweakable hashes (`thash`):
+//   * Stateful path (`height < 255`): FXMSS (balanced or UXMSS unbalanced up to
+//     depth 255) + WOTS+C (`w = 16`, 32 chains, 2-byte checksum counter `sum = 240`).
+//   * Stateless fallback (`height == 255`): SLH-DSA (`k = 10` FORS trees of
+//     depth 13 + 5-layer hypertree of depth 9 with 35-chain WOTS+ checksum).
+//
+// Takes advantage of Rue 0.13.1 features & LIR optimizations:
+//   * Byte indexing `s[i]` and slice syntax `s[a..b]` / `s[a..]`
+//   * Automatic `opt_sha256` / `opt_concat` multi-argument flattening of `+`
+//   * Non-short-circuiting `&` -> flat CLVM `(all ...)` verification gates
+//
+// Can also be compiled standalone (`rue build puzzles/shrincs_lib.rue --export shrincs_verify --hex`)
+// with the exact `(PUBLIC_KEY MESSAGE_HASH SIGNATURE) -> ()` wire ABI of `verify.clsp`.
+// ===========================================================================
+
+inline const SHRINCS_Z48: Bytes = 0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 as Bytes;
+inline const SHRINCS_Z12: Bytes = 0x000000000000000000000000;
+
+// CLVM integers are signed and variable-width; wire integers are unsigned big-endian.
+fn shrincs_uint(bytes: Bytes) -> Int {
+    ((0x00 + bytes) as Int) + 0
+}
+
+fn shrincs_be(n: Int, size: Int) -> Bytes {
+    let pad = SHRINCS_Z12 + (n as Bytes);
+    pad[pad.length - size..]
+}
+
+inline fn shrincs_byte_at(s: Bytes, i: Int) -> Int {
+    shrincs_uint(s[i])
+}
+
+fn shrincs_prefix(height: Int, index: Int, addr_type: Int) -> Bytes {
+    shrincs_be(height, 1) + shrincs_be(index, 8) + shrincs_be(addr_type, 1)
+}
+
+fn shrincs_address(prefix: Bytes, w1: Int, w2: Int, w3: Int) -> Bytes {
+    prefix + shrincs_be(w1, 4) + shrincs_be(w2, 4) + shrincs_be(w3, 4)
+}
+
+fn shrincs_thash(seed: Bytes, address: Bytes, data: Bytes) -> Bytes {
+    sha256(seed + SHRINCS_Z48 + address + data)[..16]
+}
+
+fn shrincs_nibble(data: Bytes, i: Int) -> Int {
+    (shrincs_byte_at(data, i >> 1) << inline if (i & 1) != 0 { 0 } else { -4 }) & 15
+}
+
+fn shrincs_nibble_sum(data: Bytes, i: Int, acc: Int) -> Int {
+    if i == 32 {
+        acc
+    } else {
+        shrincs_nibble_sum(data, i + 1, acc + shrincs_nibble(data, i))
+    }
+}
+
+// Complete a WOTS chain from the signature's base-16 digit through hash index 14.
+fn shrincs_chain(
+    seed: Bytes,
+    prefix: Bytes,
+    keypair: Int,
+    chain_idx: Int,
+    step: Int,
+    node: Bytes,
+) -> Bytes {
+    if step == 15 {
+        node
+    } else {
+        shrincs_chain(
+            seed,
+            prefix,
+            keypair,
+            chain_idx,
+            step + 1,
+            shrincs_thash(seed, shrincs_address(prefix, keypair, chain_idx, step), node),
+        )
+    }
+}
+
+fn shrincs_wots(
+    seed: Bytes,
+    prefix: Bytes,
+    keypair: Int,
+    sig: Bytes,
+    digits: Bytes,
+    count: Int,
+    i: Int,
+    tips: Bytes,
+) -> Bytes {
+    if i == count {
+        tips
+    } else {
+        let tip = shrincs_chain(
+            seed,
+            prefix,
+            keypair,
+            i,
+            shrincs_nibble(digits, i),
+            sig[i * 16..(i + 1) * 16],
+        );
+        shrincs_wots(seed, prefix, keypair, sig, digits, count, i + 1, tips + tip)
+    }
+}
+
+// Merkle paths for stateless XMSS and FORS (the latter uses a global index).
+fn shrincs_merkle(
+    seed: Bytes,
+    prefix: Bytes,
+    keypair: Int,
+    height: Int,
+    limit: Int,
+    index: Int,
+    auth: Bytes,
+    node: Bytes,
+) -> Bytes {
+    if height == limit {
+        node
+    } else {
+        let sibling = auth[height * 16..(height + 1) * 16];
+        let next_h = height + 1;
+        let next_idx = index >> 1;
+        let pair_bytes = if (index & 1) != 0 {
+            sibling + node
+        } else {
+            node + sibling
+        };
+        shrincs_merkle(
+            seed,
+            prefix,
+            keypair,
+            next_h,
+            limit,
+            next_idx,
+            auth,
+            shrincs_thash(seed, shrincs_address(prefix, keypair, next_h, next_idx), pair_bytes),
+        )
+    }
+}
+
+// Stateful FXMSS addresses put node height/index directly in the prefix.
+fn shrincs_fxmss_path(
+    seed: Bytes,
+    height: Int,
+    index: Int,
+    auth: Bytes,
+    offset: Int,
+    node: Bytes,
+) -> Bytes {
+    if height == 255 {
+        node
+    } else {
+        let sibling = auth[offset..offset + 16];
+        let next_h = height + 1;
+        let next_idx = index >> 1;
+        let pair_bytes = if (index & 1) != 0 {
+            sibling + node
+        } else {
+            node + sibling
+        };
+        shrincs_fxmss_path(
+            seed,
+            next_h,
+            next_idx,
+            auth,
+            offset + 16,
+            shrincs_thash(seed, shrincs_prefix(next_h, next_idx, 18) + SHRINCS_Z12, pair_bytes),
+        )
+    }
+}
+
+fn shrincs_stateful(
+    seed: Bytes,
+    sl_root: Bytes,
+    sf_root: Bytes,
+    msg: Bytes32,
+    sig: Bytes,
+    height: Int,
+) -> Bytes {
+    let depth = 255 - height;
+    let index_size = inline if depth > 64 { 8 } else { (depth + 7) >> 3 };
+    let start = 17 + index_size;
+    let index = shrincs_uint(sig[17..start]);
+    let cap_bits = inline if depth > 64 { 64 } else { depth };
+
+    assert (sig.length == (start + 514 + (depth * 16))) & ((1 << cap_bits) > index);
+
+    let r = sig[1..17];
+    let leaf = shrincs_be(height, 1) + shrincs_be(index, 8);
+    let inner = sha256(r + seed + sf_root + leaf + 0x0000 + sl_root + msg);
+    let digest = sha256(r + seed + inner + leaf);
+    let digits = sha256(
+        seed
+            + SHRINCS_Z48
+            + shrincs_prefix(height, index, 22)
+            + digest
+            + 0x00000000
+            + sig[start..start + 2],
+    )[..16];
+
+    assert shrincs_nibble_sum(digits, 0, 0) == 240;
+
+    let tips = shrincs_wots(
+        seed,
+        shrincs_prefix(height, index, 16),
+        0,
+        sig[start + 2..start + 514],
+        digits,
+        32,
+        0,
+        "",
+    );
+    let node = shrincs_thash(seed, shrincs_prefix(height, index, 17) + SHRINCS_Z12, tips);
+    shrincs_fxmss_path(seed, height, index, sig[start + 514..], 0, node)
+}
+
+// FORS reads ten 13-bit indices from the leading 130 bits of the digest.
+fn shrincs_fors(
+    seed: Bytes,
+    tree: Int,
+    leaf: Int,
+    sig: Bytes,
+    digest: Int,
+    i: Int,
+    roots: Bytes,
+) -> Bytes {
+    if i == 10 {
+        shrincs_thash(seed, shrincs_address(shrincs_prefix(0, tree, 4), leaf, 0, 0), roots)
+    } else {
+        let index = (i * 8192) + ((digest >> (13 * (9 - i))) & 8191);
+        let start = i * 224;
+        let node = shrincs_thash(
+            seed,
+            shrincs_address(shrincs_prefix(0, tree, 3), leaf, 0, index),
+            sig[start..start + 16],
+        );
+        let root = shrincs_merkle(
+            seed,
+            shrincs_prefix(0, tree, 3),
+            leaf,
+            0,
+            13,
+            index,
+            sig[start + 16..start + 224],
+            node,
+        );
+        shrincs_fors(seed, tree, leaf, sig, digest, i + 1, roots + root)
+    }
+}
+
+fn shrincs_hypertree(
+    seed: Bytes,
+    sig: Bytes,
+    layer: Int,
+    tree: Int,
+    leaf: Int,
+    msg: Bytes,
+) -> Bytes {
+    if layer == 5 {
+        msg
+    } else {
+        let checksum = 480 - shrincs_nibble_sum(msg, 0, 0);
+        let digits = msg + shrincs_be(checksum << 4, 2);
+        let start = layer * 704;
+        let tips = shrincs_wots(
+            seed,
+            shrincs_prefix(layer, tree, 0),
+            leaf,
+            sig[start..start + 560],
+            digits,
+            35,
+            0,
+            "",
+        );
+        let node = shrincs_thash(
+            seed,
+            shrincs_address(shrincs_prefix(layer, tree, 1), leaf, 0, 0),
+            tips,
+        );
+        let root = shrincs_merkle(
+            seed,
+            shrincs_prefix(layer, tree, 2),
+            0,
+            0,
+            9,
+            leaf,
+            sig[start + 560..start + 704],
+            node,
+        );
+        shrincs_hypertree(seed, sig, layer + 1, tree >> 9, tree & 511, root)
+    }
+}
+
+fn shrincs_stateless(
+    seed: Bytes,
+    sl_root: Bytes,
+    sf_root: Bytes,
+    msg: Bytes32,
+    sig: Bytes,
+) -> Bytes {
+    assert sig.length == 5777;
+    let r = sig[1..17];
+    let inner = sha256(r + seed + sl_root + 0x0000 + sf_root + msg);
+    let digest = sha256(r + seed + inner + 0x00000000);
+    let tree = shrincs_uint(digest[17..22]) & 68_719_476_735;
+    let leaf = shrincs_uint(digest[22..24]) & 511;
+    let fors_digest = shrincs_uint(digest[..17]) >> 6;
+    let root = shrincs_fors(seed, tree, leaf, sig[17..2257], fors_digest, 0, "");
+    shrincs_hypertree(seed, sig[2257..], 0, tree, leaf, root)
+}
+
+// Verify a SHRINCS signature over a 32-byte `message_hash` (`ctx = b""`).
+// Returns `nil` (`()`) on success and raises on any invalid/malformed input.
+export fn shrincs_verify(public_key: PublicKey, message_hash: Bytes32, signature: Bytes) {
+    let pk = public_key as Bytes;
+    assert (pk.length == 48) & ((message_hash as Bytes).length == 32) & (signature.length > 0);
+    let seed = pk[..16];
+    let sl_root = pk[16..32];
+    let sf_root = pk[32..48];
+    let height = shrincs_byte_at(signature, 0);
+    if height == 255 {
+        assert shrincs_stateless(seed, sl_root, sf_root, message_hash, signature) == sl_root;
+    } else {
+        assert shrincs_stateful(seed, sl_root, sf_root, message_hash, signature, height) == sf_root;
+    }
+}
+
+test fn test_shrincs_verify_vector_0_255_0() {
+    let pk = 0x202122232425262728292a2b2c2d2e2f017bd5a63a0ec4689a6e7ab02a58182b38033ed2e491f21b70e06ea41c20e540;
+    let msg = 0x6d3d26a57bdd5023c0016a8bdd435020b62707bd8aeeff2f6c3d4154386ae1e2;
+    let sig = 0xfe9b7190404873c942234a075916f80ef7010006e8d47573101e48ad6dcf2db0d721904029f55af7169198b53266901375d5c46361ee5b18250d6c3c4b02a52f8ff9af85af21faf696866f03a3289a06490f60b70e8e4ea049dc854a27081e2314cd81b548403715f5b567bbf819db4f820d29c2e015fe6094e359722d5faa7e6cea9da6077f26f21f3f5c5e75f74386adbad3f1f680e3f8bce4e9a616cd4bc899e75cb3dfba4abc57fbe88700b738c0fb2f9ad2ce9f6567f0f63566e636379b4924049d78a0b0ab05aee6fa0c6d0961b71bf2066699402c36ebcee9d6f87948fd2e8fdbaabc3a308f24a13fd78b6c042b29a1ecde061e3fa70fc1265734c5640fcba29d5d1c756e32c35f214b3c86a8262da991366c8a12aaaa5642bbfbd6ed241de64f979e9d09cab9a0972345ed4fc77eca67f208c193b57891ea8ea8b39b79f77ff62fff85cba31f44cd7f3eb69a36ef1e266ccc8e4f6b13987e870c5b1ee29df2c650b76a5f09dc4a94df5ca290eb1082d31d7c6fbc60ff2967a21a0f66a1ef91ff902f26b8a0a98691b7724772ea3ae3248b5f051610ab227e93de86967890cdeac6456a31e3b03e9778cd86f6b2f65702e10e933e926ba7e57e0e5a6958d044499de287e1ecfb2a5c2f4cf1358f2cbf0cdbd52f4e7f7b1540863dbda07308dcf50663adf5f6687f19baab695405ffd9f579aae6bec6f9157194143760e738c7771b15e6deae07adf94c42904ef980249ea3053ae5a7b7f17bebc8ca1cbe3b6e31;
+    shrincs_verify(pk, msg, sig);
+}

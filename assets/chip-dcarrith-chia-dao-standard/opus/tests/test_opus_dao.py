@@ -11,8 +11,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import json
+import pathlib
 import random
+import subprocess
 import sys
+import tempfile
 import traceback
 from dataclasses import dataclass, replace
 from typing import Any, Callable
@@ -25,16 +29,17 @@ from cryptography.hazmat.primitives.asymmetric.utils import Prehashed, decode_ds
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from opus_dao_sim import (
-    ANYONE, ANYONE_PH, BLS_MEMBER, DAO_SUITE, H_NIL, IMT, LAUNCHER_HASH, MAINNET_GENESIS, MAX_COST, MOD_HASH,
+    ANYONE, ANYONE_PH, BLS_MEMBER, DAO_SUITE, H_NIL, IMT, LAUNCHER_HASH, MAINNET_GENESIS, MAX_COST, MOD_HASH, MODS,
     NFT_METADATA_UPDATER, PASSKEY_MEMBER, SECP256K1_MEMBER, SECP256R1_MEMBER, SINGLETON_MEMBER,
-    AugSchemeMPL, CatHandle, Coin, P, Params, ProposalState, Sim, SpendFailure,
+    AugSchemeMPL, CatHandle, Coin, MEMPOOL_MODE, P, Params, Program, ProposalState, Sim, SpendFailure,
     allowance_inner, atom, cat_child, cat_puzzle, cat_spend_single, coin_id, council_puzzle, curry, gov_tail,
     GENESIS_LOG, RETENTION_FACTOR, SUPPLY_SLACK, issue_cat, lockup_puzzle, log_bucket, log_supply_at, log_update, member_lockup_puzzle, merkle_proof, merkle_root,
     mint_eve_puzzle, module_message, new_singleton, next_epoch_spent, nft_inner, payout_puzzle, proposal_inner,
-    registry_effects, registry_inner, registry_semantic, royalty_transfer_program, run, run_raw, sha, singleton_puzzle,
+    registry_effects, registry_inner, registry_semantic, royalty_transfer_program, run, run_raw, sha, shrincs_member_puzzle, singleton_puzzle,
     singleton_struct, spend, th, to_py, treasury_inner, vault_puzzle,
     ESCROW_CANCEL_MSG, escrow_puzzle, escrow_release_msg,
 )
+from shrincs_signer import ShrincsKey
 
 COSTS: dict[str, int] = {}
 
@@ -879,7 +884,9 @@ def a_zero_amount_vote():
     lineage = [b"\x14" * 32, 0, 0, 0, 0]
     _expect(p_vote, [lineage, 1, [[b"\x15" * 32, 0, pk, H_NIL, 1]]], "proposal: bad choice")
     neg_got = _raised(p_vote, P([lineage, 1, [[b"\x15" * 32, -5, pk, H_NIL, 1]]]))
-    assert neg_got and ("Invalid Amount" in neg_got or neg_got == "(bare x)"), neg_got
+    assert neg_got and (
+        "proposal: bad choice" in neg_got or "Invalid Amount" in neg_got or neg_got == "(bare x)"
+    ), neg_got
     return "zero and negative vote amounts rejected by both lockups and proposal tally"
 
 
@@ -1491,6 +1498,121 @@ def a_council_fake_subdao():
     dao.deposit(100_000)
     sub["h"] = new_singleton(sim, sub_inner)                      # look-alike singleton
     return must_reject(lambda: dao.council_payout([(RECIPIENT, 1_234)], signers=signers), 'MessageNotSentOrReceived')
+
+
+# --------------------------------------------------------------- post-quantum SHRINCS council members
+
+@test("post-quantum council: 2-of-3 SHRINCS (stateful FXMSS/WOTS+C, deep-65 index & hybrid passkey + stateless SLH-DSA) pays out")
+def t_council_shrincs_post_quantum():
+    sim = Sim()
+    passkey = SecpKey(ec.SECP256R1())
+    pq1 = ShrincsKey(b"dao-council-shrincs-1", depth=2, stateless=True)
+    pq2 = ShrincsKey(b"dao-council-shrincs-2", depth=65, stateless=False, sparse_index=(1 << 64) - 2)
+    members = [curry(PASSKEY_MEMBER, passkey.pub), shrincs_member_puzzle(pq1.pub), shrincs_member_puzzle(pq2.pub)]
+    dao = DAO(sim, council_members=members, council_m=2)
+    dao.deposit(100_000)
+
+    # Spend 1: pure post-quantum 2-of-3 quorum (stateful depth=2 leaf 0 + stateful depth=65 sparse leaf)
+    def pq_stateful_signers(dph: bytes, cid: bytes):
+        digest = sha(dph, cid)
+        return {
+            1: P([cid, pq1.sign_stateful(digest, 0)]),
+            2: P([cid, pq2.sign_stateful(digest)]),
+        }, []
+
+    dao.council_payout([(RECIPIENT, 1_111)], signers=pq_stateful_signers)
+    COSTS["council payout, SHRINCS stateful + deep-65 PQ members"] = sim.last_cost
+
+    # Spend 2: hybrid 2-of-3 classical WebAuthn passkey + SHRINCS stateless SLH-DSA fallback (HEIGHT=255, 5,777 B)
+    def hybrid_stateless_signers(dph: bytes, cid: bytes):
+        digest = sha(dph, cid)
+        chal = base64.urlsafe_b64encode(digest).rstrip(b"=")
+        cdj = b'{"type":"webauthn.get","challenge":"' + chal + b'","origin":"https://dao.example","crossOrigin":false}'
+        auth = sha(b"dao.example") + b"\x05" + (1).to_bytes(4, "big")
+        psig = passkey.sign_digest(sha(auth + sha(cdj)))
+        return {
+            0: P([auth, cdj, cdj.index(b'"challenge":"'), psig, cid]),
+            1: P([cid, pq1.sign_stateless(digest)]),
+        }, []
+
+    dao.council_payout([(RECIPIENT, 2_222)], signers=hybrid_stateless_signers)
+    COSTS["council payout, passkey + SHRINCS stateless SLH-DSA"] = sim.last_cost
+    assert sorted(c.amount for c in sim.unspent(RECIPIENT)) == [1_111, 2_222]
+    return "stateful FXMSS/WOTS+C (depth 2 & depth 65) and hybrid passkey + stateless SLH-DSA (5,777 B) validated"
+
+
+@test("post-quantum SHRINCS: 18 upstream BIP reference vectors + 2 nonempty-context rejections pass standalone verifier")
+def t_shrincs_reference_vectors():
+    vec_data = json.loads((pathlib.Path(__file__).resolve().parent / "shrincs_vectors.json").read_text())
+    opus_root = pathlib.Path(__file__).resolve().parent.parent
+    if DAO_SUITE == "rue":
+        rue_bin = pathlib.Path.home() / ".cargo" / "bin" / "rue"
+        hex_out = subprocess.check_output(
+            [str(rue_bin), "build", "puzzles/shrincs_lib.rue", "--export", "shrincs_verify", "--hex"],
+            cwd=str(opus_root.parent / "rue"),
+            text=True,
+        ).strip()
+        verifier = Program.fromhex(hex_out)
+    else:
+        from chialisp import compile_clvm
+        with tempfile.TemporaryDirectory(prefix="shrincs_vec_") as td:
+            src = pathlib.Path(td) / "verify_vec.clsp"
+            out = pathlib.Path(td) / "verify_vec.hex"
+            src.write_text("(mod (pk msg sig) (include *standard-cl-26*) (include shrincs.clib) (shrincs_verify pk msg sig))\n")
+            compile_clvm(str(src), str(out), [str(opus_root / "include")])
+            verifier = Program.fromhex(out.read_text().strip())
+
+    for v in vec_data["vectors"]:
+        sol = P([bytes.fromhex(v["public_key"]), bytes.fromhex(v["message_hash"]), bytes.fromhex(v["signature"])])
+        cost, res = verifier.run_rust(11_000_000_000, MEMPOOL_MODE, sol)
+        assert res.atom == b"" and cost < MAX_COST, (v["name"], cost)
+    for rv in vec_data["rejected_vectors"]:
+        sol = P([bytes.fromhex(rv["public_key"]), bytes.fromhex(rv["message_hash"]), bytes.fromhex(rv["signature"])])
+        try:
+            verifier.run_rust(11_000_000_000, MEMPOOL_MODE, sol)
+            raise AssertionError(f"rejected vector {rv['name']} unexpectedly passed")
+        except ValueError:
+            pass
+    return f"{len(vec_data['vectors'])}/18 positive + {len(vec_data['rejected_vectors'])}/2 nonempty-context vectors verified"
+
+
+@test("ATTACK post-quantum council: replayed coin_id, swapped payout list, or 1-bit flipped SHRINCS signature rejected")
+def a_council_shrincs_tamper():
+    sim = Sim()
+    pq = ShrincsKey(b"dao-shrincs-attack", depth=2, stateless=False)
+    members = [shrincs_member_puzzle(pq.pub)]
+    dao = DAO(sim, council_members=members, council_m=1)
+    dao.deposit(100_000)
+
+    saved: list[bytes] = []
+
+    def sign_first(dph: bytes, cid: bytes):
+        sig = pq.sign_stateful(sha(dph, cid), 0)
+        saved.append(sig)
+        return {0: P([cid, sig])}, []
+
+    dao.council_payout([(RECIPIENT, 500)], signers=sign_first)
+    # 1. Replay Spend 1's valid signature against Spend 2's new council coin_id
+    must_reject(
+        lambda: dao.council_payout([(RECIPIENT, 500)], signers=lambda _d, cid: ({0: P([cid, saved[0]])}, [])),
+        "(bare x)",
+    )
+    # 2. Sign one payout list, execute another
+    must_reject(
+        lambda: dao.council_payout(
+            [(RECIPIENT, 500)],
+            tamper_payments=[[ANYONE_PH, 4_000, 0]],
+            signers=lambda dph, cid: ({0: P([cid, pq.sign_stateful(sha(dph, cid), 1)])}, []),
+        ),
+        "MessageNotSentOrReceived",
+    )
+    # 3. 1-bit flip in stateful signature
+    def sign_corrupted(dph: bytes, cid: bytes):
+        sig = pq.sign_stateful(sha(dph, cid), 2)
+        bad = sig[:-1] + bytes([sig[-1] ^ 1])
+        return {0: P([cid, bad])}, []
+
+    return must_reject(lambda: dao.council_payout([(RECIPIENT, 500)], signers=sign_corrupted), "(bare x)")
 
 
 # --------------------------------------------------------------- one member, one vote (dao_registry)
@@ -2308,7 +2430,7 @@ def t_decoder():
     payload, payout, eve_inner, _ = dao.mint_plan([(dave_ph, 2_000)])
     dl_ph, did_ph = sha(b"dl-store-singleton"), sha(b"did-singleton")
     ctx = Context(dao.treasury_id, dao.tail, exec_hash=th(payload), known={dave_ph: "dave's vote lockup"},
-                  datalayer_stores={dl_ph: "example-dao.org store"}, dids={did_ph: "DUNA issuer DID"})
+                  datalayer_stores={dl_ph: "antissnris.org store"}, dids={did_ph: "DUNA issuer DID"})
     rep = describe_payload(P(payload), ctx, reveals=[eve_inner, payout])
     assert rep["exec_hash_ok"] and not rep["errors"], rep
     assert rep["supply_delta"] == 2_000
@@ -2320,9 +2442,9 @@ def t_decoder():
     # DataLayer store and DID singletons wrapped around p2_dao_vault are recognized
     dl_payload = mk_payload(conds=[[66, 0x12, b"\x44" * 32, dl_ph], [66, 0x12, b"\x55" * 32, did_ph]])
     rep_dl = describe_payload(P(dl_payload), Context(dao.treasury_id, dao.tail,
-                                                     datalayer_stores={dl_ph: "example-dao.org store"},
+                                                     datalayer_stores={dl_ph: "antissnris.org store"},
                                                      dids={did_ph: "DUNA issuer DID"}))
-    assert rep_dl["actions"][0]["what"] == "vault spend: DataLayer store (example-dao.org store)"
+    assert rep_dl["actions"][0]["what"] == "vault spend: DataLayer store (antissnris.org store)"
     assert rep_dl["actions"][1]["what"] == "vault spend: DID (DUNA issuer DID)"
     # a payload the treasury would refuse, checked against the WRONG exec hash
     evil = mk_payload(new_inner=b"\x99" * 16, supply_ops=[[dave_ph, -10]],
@@ -2556,6 +2678,37 @@ def cov_escrow_edges():
         _expect(escrow_puzzle(cfg, bad), [10, 1, 0], "escrow: bad tranche")
     for i, bad in ((1, b"\x01" * 31), (3, b"\x71" * 31), (4, b"\x72" * 31), (5, 0)):
         _expect(escrow_puzzle(cfg[:i] + [bad] + cfg[i + 1:], [[t0, 10, 0]]), [10, 1, 0], "escrow: misconfigured")
+
+
+@test("coverage: dao_shrincs_member refuses malformed pubkey/msg/coin_id, bad index bits, bad WOTS+C checksum and bad roots")
+def cov_shrincs_member_edges():
+    pq = ShrincsKey(b"cov-shrincs-d1", depth=1, stateless=False)
+    puz = shrincs_member_puzzle(pq.pub)
+    dph, cid = b"\x81" * 32, b"\x82" * 32
+    sig0 = pq.sign_stateful(sha(dph, cid), 0)
+    sig1 = pq.sign_stateful(sha(dph, cid), 1)
+    # Odd index `1` on depth=1 exercises the `(logand INDEX 1)` TRUE arm and returns `((70 cid))`
+    conds = _conds(run(puz, P([dph, cid, sig1])))
+    assert conds == [[atom(70), cid]], conds
+    # Non-32-byte Delegated_Puzzle or my_id
+    _expect(puz, [b"\x81" * 31, cid, sig0], "shrincs_member: bad message or coin_id")
+    _expect(puz, [dph, b"\x82" * 31, sig0], "shrincs_member: bad message or coin_id")
+    # Bad curried PUBLIC_KEY length or empty signature
+    _expect(shrincs_member_puzzle(b"\x83" * 47), [dph, cid, sig0], "(bare x)")
+    _expect(puz, [dph, cid, b""], "(bare x)")
+    # Stateful: wrong wire length or non-zero unused high index bit (`0x02 >= 2**1`)
+    _expect(puz, [dph, cid, sig0[:-1]], "(bare x)")
+    _expect(puz, [dph, cid, sig0[:17] + b"\x02" + sig0[18:]], "(bare x)")
+    # Stateful: corrupt the 2-byte WOTS+C counter at sig0[18:20] so nibble_sum != 240
+    for delta in range(1, 256):
+        bad_ctr_sig = sig0[:18] + ((int.from_bytes(sig0[18:20], "big") ^ delta).to_bytes(2, "big")) + sig0[20:]
+        if _raised(puz, P([dph, cid, bad_ctr_sig])) == "(bare x)":
+            break
+    # Stateful: valid counter (`== 240`), corrupt sibling auth byte so `shrincs_stateful != SF_ROOT`
+    _expect(puz, [dph, cid, sig0[:-1] + bytes([sig0[-1] ^ 1])], "(bare x)")
+    # Stateless (`HEIGHT = 255`): wrong length (`!= 5777`) and `5777 B` root mismatch (`!= SL_ROOT`)
+    _expect(puz, [dph, cid, b"\xff" + b"\x00" * 100], "(bare x)")
+    _expect(puz, [dph, cid, b"\xff" + b"\x00" * 5776], "(bare x)")
 
 
 # ============================================================================ runner

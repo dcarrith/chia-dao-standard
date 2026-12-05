@@ -7,22 +7,28 @@
 (
   ; ---------------------------------------------------------------------------
   ; Canonical mainnet puzzle hashes (verified against chia_puzzles src/programs.rs).
-  ; They are hard-coded instead of curried so that a malicious deployer cannot
-  ; substitute a look-alike singleton or CAT layer.
+  ; Hard-coded instead of curried so a malicious deployer cannot substitute a
+  ; look-alike singleton or CAT layer.
   ; ---------------------------------------------------------------------------
   (defconstant SINGLETON_MOD_HASH 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f)
   (defconstant SINGLETON_LAUNCHER_HASH 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9)
   (defconstant CAT_MOD_HASH 0x37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a)
 
-  ; Tree-hash constants for the curried program shape (a (q . MOD) (c (q . ARG) ... 1)).
-  (defconst H_OP_A (sha256 1 2))   ; tree hash of the atom `a`  (opcode 2)
-  (defconst H_OP_Q (sha256 1 1))   ; tree hash of the atom `q`  (opcode 1); also the atom 1
-  (defconst H_OP_C (sha256 1 4))   ; tree hash of the atom `c`  (opcode 4)
-  (defconst H_NIL (sha256 1 ()))   ; tree hash of nil
+  ; Compact inline tree-hash opcodes for `(a (q . MOD) (c (q . ARG) ... 1))`:
+  ; `(sha256 0x0102)` is 6 bytes in serialized CLVM vs 34 bytes for a 32-byte defconst,
+  ; saving >330,000 mempool byte-cost per constant for ~133 raw sha256 cycles.
+  (defun-inline h_op_a () (sha256 0x0102))   ; sha256(1, 2) = tree hash of `a`
+  (defun-inline h_op_q () (sha256 0x0101))   ; sha256(1, 1) = tree hash of `q` / env `1`
+  (defun-inline h_op_c () (sha256 0x0104))   ; sha256(1, 4) = tree hash of `c`
+  (defconst H_NIL (sha256 1 ()))             ; tree hash of nil (shared in constant table)
 
-  (defconst SINGLETON_MOD_HASH_HASH (sha256 1 SINGLETON_MOD_HASH))
+  ; SINGLETON_LAUNCHER_HASH is never needed unhashed at runtime, so pre-hashing is size-neutral.
   (defconst SINGLETON_LAUNCHER_HASH_HASH (sha256 1 SINGLETON_LAUNCHER_HASH))
-  (defconst CAT_MOD_HASH_HASH (sha256 1 CAT_MOD_HASH))
+
+  ; Common validation predicates (modeled on chia-gaming curry-and-treehash.clinc;
+  ; defined via `defmacro` rather than `defun-inline` to avoid `clvm_tools_rs` `(a (q . ...) ...)` closure passes).
+  (defmacro b32 (x) (list (q . =) (list (q . strlen) x) 32))
+  (defmacro canon_int (x) (list (q . =) (list (q . +) 0 x) x))
 
   ; Standard CLVM tree hash.
   (defun sha256tree (TREE)
@@ -32,79 +38,72 @@
     )
   )
 
-  ; Tree hash of the curried environment (c (q . a1) (c (q . a2) ... 1)), with
-  ; ARG_HASHES given in FORWARD order.
+  ; Tree hash of `((q . a1) a2)` and variadic `curry_hashes` (modeled on Bram Cohen's
+  ; `hash-expression-F` & `curry_hashes` in Chia-Network/chia-gaming `clsp/std/curry.clinc`).
+  (defun-inline hash_expr_f (a1 a2)
+    (sha256 2 (sha256 2 (h_op_q) a1) (sha256 2 a2 H_NIL))
+  )
+
+  ; Tree hash of the curried environment `(c (q . a1) (c (q . a2) ... 1))` in FORWARD order.
   (defun curried_env_hash (arg_hashes)
     (if arg_hashes
-        (sha256 2 H_OP_C
-          (sha256 2 (sha256 2 H_OP_Q (f arg_hashes))
-                    (sha256 2 (curried_env_hash (r arg_hashes)) H_NIL)))
-        H_OP_Q
+        (sha256 2 (h_op_c) (hash_expr_f (f arg_hashes) (curried_env_hash (r arg_hashes))))
+        (h_op_q)
     )
   )
 
-  ; Puzzle hash of MOD curried with arguments whose tree hashes are ARG_HASHES.
-  ; This is equivalent to (sha256tree (curry MOD args...)) but needs no reveal of MOD.
-  (defun curry_hashes (mod_hash arg_hashes)
-    (sha256 2 H_OP_A
-      (sha256 2 (sha256 2 H_OP_Q mod_hash)
-                (sha256 2 (curried_env_hash arg_hashes) H_NIL)))
+  ; Variadic curry_hashes (modeled on chia-gaming clsp/std/curry.clinc):
+  ; `(curry_hashes mod_hash h1 h2 ...)` avoids allocating a separate `(list h1 h2 ...)` at
+  ; every call site—its own rest-argument spine IS `arg_hashes`.
+  (defun curry_hashes (mod_hash . arg_hashes)
+    (sha256 2 (h_op_a) (hash_expr_f mod_hash (curried_env_hash arg_hashes)))
   )
 
   ; singleton_top_layer_v1_1 full puzzle hash for LAUNCHER_ID wrapping INNER_PH.
   ; SINGLETON_STRUCT = (SINGLETON_MOD_HASH . (LAUNCHER_ID . SINGLETON_LAUNCHER_HASH))
   (defun singleton_puzzle_hash (launcher_id inner_ph)
     (curry_hashes SINGLETON_MOD_HASH
-      (list
-        (sha256 2 SINGLETON_MOD_HASH_HASH (sha256 2 (sha256 1 launcher_id) SINGLETON_LAUNCHER_HASH_HASH))
-        inner_ph
-      )
-    )
+      (sha256 2 (sha256 1 SINGLETON_MOD_HASH)
+                (sha256 2 (sha256 1 launcher_id) SINGLETON_LAUNCHER_HASH_HASH))
+      inner_ph)
   )
 
   ; CAT2 full puzzle hash for TAIL_HASH wrapping INNER_PH.
   (defun cat_puzzle_hash (tail_hash inner_ph)
-    (curry_hashes CAT_MOD_HASH (list CAT_MOD_HASH_HASH (sha256 1 tail_hash) inner_ph))
+    (curry_hashes CAT_MOD_HASH (sha256 1 CAT_MOD_HASH) (sha256 1 tail_hash) inner_ph)
   )
 
   ; ---------------------------------------------------------------------------
   ; DAO puzzle-hash derivations shared across puzzles.
   ; ---------------------------------------------------------------------------
 
-  ; dao_vote_lockup.clsp curried as (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES).
-  ; ACTIVE_VOTES is passed already tree-hashed so the verifier never needs the full list.
+  ; dao_vote_lockup / dao_member_lockup curried as (MOD_HASH MAX_LOCK_BLOCKS OWNER_PUBKEY ACTIVE_VOTES).
   (defun lockup_inner_puzzle_hash (lockup_mod_hash max_lock_blocks owner_pubkey active_votes_hash)
     (curry_hashes lockup_mod_hash
-      (list
-        (sha256 1 lockup_mod_hash)
-        (sha256 1 max_lock_blocks)
-        (sha256 1 owner_pubkey)
-        active_votes_hash
-      )
-    )
+      (sha256 1 lockup_mod_hash)
+      (sha256 1 max_lock_blocks)
+      (sha256 1 owner_pubkey)
+      active_votes_hash)
   )
 
-  ; dao_proposal.clsp curried as
+  ; dao_proposal curried as
   ; (PARAMS PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END STATE YES NO ABSTAIN).
   (defun proposal_inner_puzzle_hash (proposal_mod_hash params_hash proposal_id proposer_ph exec_hash
                                      voting_start voting_end state yes no abstain)
     (curry_hashes proposal_mod_hash
-      (list
-        params_hash
-        (sha256 1 proposal_id)
-        (sha256 1 proposer_ph)
-        (sha256 1 exec_hash)
-        (sha256 1 voting_start)
-        (sha256 1 voting_end)
-        (sha256 1 state)
-        (sha256 1 yes)
-        (sha256 1 no)
-        (sha256 1 abstain)
-      )
-    )
+      params_hash
+      (sha256 1 proposal_id)
+      (sha256 1 proposer_ph)
+      (sha256 1 exec_hash)
+      (sha256 1 voting_start)
+      (sha256 1 voting_end)
+      (sha256 1 state)
+      (sha256 1 yes)
+      (sha256 1 no)
+      (sha256 1 abstain))
   )
 
-  ; Append two lists.
+  ; Append two lists (used only where variable-length member condition lists are concatenated).
   (defun merge_lists (a b)
     (if a (c (f a) (merge_lists (r a) b)) b)
   )
@@ -112,12 +111,11 @@
   ; Numeric max of two values.
   (defun-inline max2 (a b) (if (> a b) a b))
 
-  ; Message a treasury module sends the treasury (and the treasury receives) for a batch of
-  ; requests. Domain-separated so it can never collide with any other DAO message.
+  ; Domain-separated message a treasury module sends to the treasury for a batch of requests.
   (defun-inline module_message (requests) (sha256 "chia-dao-v1-module" (sha256tree requests)))
 
   ; dao_mint_eve.clsp curried as (OUTPUTS).
   (defun-inline mint_eve_puzzle_hash (mint_eve_mod_hash outputs)
-    (curry_hashes mint_eve_mod_hash (list (sha256tree outputs)))
+    (curry_hashes mint_eve_mod_hash (sha256tree outputs))
   )
 )

@@ -1,6 +1,6 @@
 # `chia-dao-v1` architecture
 
-This document maps every feature of the proposed DAO standard to the puzzles and messages that enforce it. It covers the reference puzzles in [puzzles/opus](.) (plus the companion Rue `v0.11.0` suite in [puzzles/rue](../rue)) and the [CHIP draft](../../chips/chip-dcarrith-chia-dao-standard.md).
+This document maps every feature of the proposed DAO standard to the puzzles and messages that enforce it. It covers the reference Chialisp 26 puzzles in [puzzles/opus](.) (plus the companion Rue `v0.13.1` suite in [puzzles/rue](../rue)) and the [CHIP draft](../../chips/chip-dcarrith-chia-dao-standard.md).
 
 **Legend.**
 - `0x12`, `0x3a`, `0x17`, `0x13` and `0x1a` are CHIP-25 message modes. See [§17](#17-message-signature-and-mode-catalogue) for the bit layout.
@@ -715,8 +715,9 @@ flowchart LR
 | 12 | 1p1v uniqueness and no double vote across rekeys | IMT + attest epoch + inherited `ACTIVE_VOTES` | `a_registry_*`, `f_registry_imt` |
 | 13 | Genesis supply is exactly as committed, once | committed hash in `SUPPLY_LOG` | `a_bootstrap_twice`, `a_bootstrap_wrong_payload`, `a_before_genesis` |
 | 14 | Escrowed funds go only to the beneficiary (on schedule / approval) or back to `REFUND_PH`; only governance claws back | curried destinations, amount-encoded state + 1-step parent `coinid` on `k > 0`, CHIP-14 timelocks, launcher-bound senders | `a_escrow_*`, `t_escrow_*` |
+| 15 | Post-quantum council / guardian / registrar members bind `(Delegated_Puzzle, my_id)` under SHRINCS stateful FXMSS/WOTS+C or stateless SLH-DSA | `dao_shrincs_member` + `include/shrincs.clib` (`ASSERT_MY_COIN_ID`, `shrincs_verify`) | `t_council_shrincs_post_quantum`, `t_shrincs_reference_vectors`, `a_council_shrincs_tamper`, `cov_shrincs_member_edges` |
 
-The suite has 129 consensus-validated tests (`chia_rs` mempool + block modes): 37 normal/control, 90 attacks and 2 fuzzers (plus 7 branch-coverage edge suites = 136/136 suites covering 380/380 CLVM bytecode branch arms, and 136/136 differential consensus parity on the companion Rue suite). Every attack pins its exact rejection reason.
+The suite has 132 consensus-validated tests (`chia_rs` mempool + block modes): 39 normal/control, 91 attacks and 2 fuzzers (plus 8 branch-coverage edge suites = 140/140 suites covering 412/412 CLVM bytecode branch arms, and 140/140 differential consensus parity on the companion Rue `v0.13.1` suite). Every attack pins its exact rejection reason.
 
 ---
 
@@ -724,17 +725,17 @@ The suite has 129 consensus-validated tests (`chia_rs` mempool + block modes): 3
 
 ```mermaid
 flowchart LR
-  SRC["12 .clsp sources + include/*.clib"] --> B["build.py: compile each puzzle N times with clvm_tools_rs 0.1.48"]
+  SRC["13 .clsp sources + include/*.clib"] --> B["build.py: compile each puzzle N times with chialisp 0.7.0 (*standard-cl-26*)"]
   B --> D{"all N outputs identical?"}
   D -->|"no"| FAIL["BUILD FAILED - non-reproducible mod hash"]
   D -->|"yes"| H["*.clsp.hex + mod_hashes.json"]
-  H --> V["build.py --runs 16 --verify: equals committed hashes and the CHIP table"]
-  H --> TS["tests/test_opus_dao.py: 129 scenarios + 7 coverage suites against chia_rs consensus"]
+  H --> V["build.py --runs 4 --verify: equals committed hashes and the CHIP table"]
+  H --> TS["tests/test_opus_dao.py: 132 scenarios + 8 coverage suites against chia_rs consensus"]
   H --> DEC["tools/decode_payload.py: reviewer tooling"]
   V --> CHIP["CHIP Constants table - frozen at Last Call"]
 ```
 
-The sources avoid repeated overlapping accessor chains: helpers destructure `CONFIG`, `PARAMS` and payloads in their parameter lists. The reason is that the cl-23+ CSE optimizer otherwise makes a nondeterministic choice between equivalent programs. All 12 puzzles compile identically over 16 runs, and byte-identically under `clvm_tools_rs` 0.4.0.
+The sources use Bram Cohen's compile-time shape and tree-packing macros from [`Chia-Network/chia-gaming`](https://github.com/Chia-Network/chia-gaming/blob/main/clsp/std/shapes.md) (`include/pack.clib`, `include/shapes.clib`, `include/dao_shapes.clib`), `include/shrincs.clib` from [`bramcohen/chialisp-shrincs`](https://github.com/bramcohen/chialisp-shrincs), and `*standard-cl-26*` (`chialisp 0.7.0`), which guarantees deterministic AST source-path ordering in CSE. All 13 puzzles compile deterministically across repeated runs and maintain 100% consensus condition parity with the companion [Rue `v0.13.1` suite](../rue/) (`rue-cli` by Rigidity).
 
 ---
 
@@ -744,5 +745,5 @@ The sources avoid repeated overlapping accessor chains: helpers destructure `CON
 - **Vote buying and renting** can't be prevented while keys are bearer credentials.
 - **The snapshot is conservative.** It may over-count within about `G + 64` blocks after `s_eff`, and late joiners vote but aren't in the denominator.
 - **Governance can mint membership directly** with a positive `supply_op` (C6); direct membership melts are blocked on-chain because negative `supply_ops` must target `VAULT_PH`.
-- **Block space:** at most 97 lockups per bundle, and about 195 votes fill an 11B-cost block.
+- **Block space:** at most 98 lockups per bundle, and about 197 votes fill an 11B-cost block.
 - **Unaudited.** All 12 puzzles have been validated both in the `chia_rs` consensus simulator and end-to-end on Chia `testnet11`, but an independent third-party audit is still required before mainnet deployment.

@@ -1,7 +1,7 @@
 CHIP Number   | < Creator must leave this blank. Editor will assign a number.>
 :-------------|:----
 Title         | Chia DAO Standard
-Description   | Singleton governance, proposal lifecycle, vote lockups, vaults, permissioned modules, escrows, and 1p1v membership for Chia DAOs.
+Description   | Singleton-based governance, proposal lifecycle, vote lockup, treasury custody, permissioned modules and sybil-resistant membership for Chia DAOs.
 Author        | [Dan Carrithers](https://github.com/dcarrith)
 Editor        | < Creator must leave this blank. Editor will be assigned.>
 Comments-URI  | < Creator must leave this blank. Editor will assign a URI.>
@@ -15,7 +15,7 @@ Superseded-By | None
 
 ## Abstract
 
-This CHIP defines the **Chia DAO Standard (`chia-dao-v1`)**, a set of twelve Chialisp puzzles for on-chain governance. A DAO built on it holds XCH, CATs and NFTs, and spends them only after a vote and a timelock, or through a DAO-approved **module** with explicit permissions. Voting is either token-weighted or one-member-one-vote (1p1v). The standard ships two modules:
+This CHIP defines the **Chia DAO Standard (`chia-dao-v1`)**, a set of thirteen Chialisp 26 puzzles (`*standard-cl-26*`) for on-chain governance. A DAO built on it holds XCH, CATs and NFTs, and spends them only after a vote and a timelock, or through a DAO-approved **module** with explicit permissions (with optional post-quantum hybrid **SHRINCS** council, guardian, registrar, and arbiter members via `dao_shrincs_member`). Voting is either token-weighted or one-member-one-vote (1p1v). The standard ships two modules:
 - **`dao_allowance`**: an M-of-N **council** may pay out XCH, any listed CAT, or NFT1 transfers, each up to a hard cap per epoch;
 - **`dao_registry`**: a 1p1v membership registry. Issuer-attested identity nullifiers are stored in an on-chain indexed Merkle tree, so no identity can be enrolled twice, and a rotated key can't vote again.
 
@@ -35,7 +35,7 @@ Each DAO is identified by a permanent singleton launcher ID (`TREASURY_ID`). The
 
 Every cross-coin authorization works the same way: the receiving puzzle **recomputes the sender's puzzle hash or coin ID on-chain** and binds a CHIP-25 message to it. Proposal tallies are trusted because of lineage proofs. Vote weight comes from coin IDs that the proposal rebuilds itself. The treasury checks every proposal against its own parameters.
 
-The reference implementation compiles with `clvm_tools_rs`. It passes 123 scenarios (84 of them attacks, plus 2 randomized model-checking fuzzers) and 7 branch-coverage edge suites (100% bytecode branch coverage), validated by `chia_rs` consensus code in mempool mode. An internal adversarial review found no critical issues; its findings are fixed or documented. It has **not** been independently audited.
+The reference implementation compiles reproducibly with `chialisp` `0.7.0` (`*standard-cl-26*`) alongside a companion statically typed Rue `0.13.1` implementation. It passes 132 scenarios (91 of them attacks, plus 2 randomized model-checking fuzzers) and 8 branch-coverage edge suites (`140/140` suites, `412/412` = 100% bytecode branch coverage), validated by `chia_rs` consensus code in mempool mode. An internal adversarial review found no critical issues; its findings are fixed or documented. It has **not** been independently audited.
 
 ## Definitions
 
@@ -108,7 +108,7 @@ Governance tokens are ordinary CAT2 tokens. Locking them is a normal CAT transfe
 | Gov-TAIL eves must descend from a bare vault coin | CAT2 proves `parent_is_cat` only when it is true. Pinning eve parents to `VAULT_PH` stops a real CAT coin from posing as an eve and inflating the supply. |
 | 1p1v via an **indexed Merkle tree of nullifiers** and issuer attestation | Enrolling needs a non-membership proof, so an identity can never be enrolled twice, even by a colluding registrar. The issuer signs `(nullifier, pubkey, epoch)`, so the registrar can't invent identities or replay an old attestation. Membership coins are minted and melted through the treasury, so the member count is exact and relative quorum works for 1p1v. |
 | Immediate revoke with **inherited `ACTIVE_VOTES`** | A lost or compromised key is removed at once. The identity's next key is minted with the revoked coin's `ACTIVE_VOTES`, so it can't vote again on any proposal the old key voted on. |
-| Council, guardian and registrar are **CHIP-0043 Merkle multisigs** | BLS, secp256r1/passkey, secp256k1 and nested-singleton members all fit. Non-signing members stay private. Rotation keeps the launcher ID. |
+| Council, guardian and registrar are **CHIP-0043 Merkle multisigs** (including post-quantum **`dao_shrincs_member`**) | BLS, secp256r1/passkey, secp256k1, nested-singleton, and post-quantum SHRINCS (stateful FXMSS/WOTS+C + stateless SLH-DSA under one 48-byte key) members all fit. Non-signing or PQ-backup members stay private and add 0 bytes until revealed. Rotation keeps the launcher ID. |
 | Upgrades via `new_inner_ph` in a passed payload | Upgrades get the same vote, timelock and veto as any other action. There is no admin key. |
 | Bond forfeited when quorum is missed (absolute at finalize, relative via reject) | Deters spam without punishing proposals that were honestly voted down. |
 
@@ -116,22 +116,23 @@ Governance tokens are ordinary CAT2 tokens. Locking them is a normal CAT transfe
 
 ### Constants
 
-The reference build ([`mod_hashes.json`](../assets/chip-dcarrith-chia-dao-standard/opus/mod_hashes.json), `clvm_tools_rs` 0.1.48, `build.py --runs 16`) produces these hashes. They will be frozen when this CHIP reaches Last Call. Until then, any source change changes them. The hashes are reproducible: each puzzle compiled identically 16 times, and `clvm_tools_rs` 0.4.0 gives byte-identical output. The cl-23+ optimizer can otherwise pick between overlapping repeated subexpressions nondeterministically, and the sources avoid that pattern (see the README's build notes). Implementations SHOULD treat the hashes below, not a local compile, as normative.
+The reference build ([`mod_hashes.json`](../assets/chip-dcarrith-chia-dao-standard/opus/mod_hashes.json), `chialisp` 0.7.0 `*standard-cl-26*`, `build.py --runs 4`) produces these hashes. They will be frozen when this CHIP reaches Last Call. Until then, any source change changes them. All 12 core governance modules compile to identical `mod_hash`es across `*standard-cl-24*` and `*standard-cl-26*`, and `*standard-cl-26*` guarantees deterministic AST source-path ordering in CSE. Implementations SHOULD treat the hashes below, not a local compile, as normative.
 
 | Puzzle | Mod hash (tree hash of the uncurried module) |
 |---|---|
-| `dao_treasury` | `71130b28b1f829b502d680823e2e0928cb7b8a5e5e768fd24f3cee839fb4ea09` |
-| `dao_proposal` | `0ffcd5a11438a54feb8646d5605236076a3234e8a498be9e43f06e53588d7ed0` |
-| `dao_vote_lockup` | `7540e04e9c8b761f945062db6ec2d777532ae28fa2d86620ca6999493315265a` |
-| `dao_member_lockup` | `dcb70ed54ccd414b1e45690fde466efb10b343602f1a52bae6935f0ca116f871` |
-| `dao_council` | `df1d14d140aead98d6c23ba6d833a96d4bc990399953c4f762d0a84e7d6d454f` |
-| `p2_dao_vault` | `352a689ab626252481dcceab060fa98ee0fc6b89b0a8eb384393c4bb57c2eafe` |
-| `dao_vault_payout` | `265bbfbc54f3faa2f057d9aa37412113b2e2ff61bb6a2a6f44cc92f1643b4f72` |
-| `dao_gov_tail` | `e0f00ca0bc917e9629a396282296a919d1ac5cacb19bcabcce872a525c97bfc3` |
-| `dao_mint_eve` | `81b320be414f173e2daf42e12514b645952e437c5d88005a64ab7850bcf06fc1` |
-| `dao_allowance` | `e694a73edeebd48bb44201cbe1d07d13313b3c2c6422f133728cbae6716ae80a` |
-| `dao_registry` | `c83e30d51b589b67bf348e386b292b8259cae09e7e21963285ad6068779e23a7` |
-| `dao_escrow` | `5ee15b5ecd74d587d3265b48e62b5c86ee99829ff20a609036dccc50498d0ca3` |
+| `dao_treasury` | `ed0b858428edd82a844b487487f1e712da8c5f6ad0f898059f1f85d0d5c2b540` |
+| `dao_proposal` | `38ba8d8d96a4284cea2933b61479dfff3018413b6894b0110496780fbb1bef50` |
+| `dao_vote_lockup` | `8f9c441a8b57b276059e4e354ec135b4cd70aaea225620537116ac125ae842a8` |
+| `dao_member_lockup` | `98ac7545fcc2f3677d98f025388aec4aa5b678e409dc90b2d0b28663993c3fb7` |
+| `dao_council` | `7c4c34a7346792a5beb926d1f02ae7fa276c98ea6497fd0ad1b32cfd3e33edb3` |
+| `p2_dao_vault` | `eae1dff467b98157c74213386f612c18175368410f21c0489a59ee2f233a8aa1` |
+| `dao_vault_payout` | `cdc29022a3562282b449bf5ee8d966b9af687452ecac9cdee208842de13083c0` |
+| `dao_gov_tail` | `c84c61d9d49cf3c622b9de837930757a632ec29f560185455c9a5f187e84f074` |
+| `dao_mint_eve` | `17ff95b91ff791a735eca2e6ba5642afc6124c241fe7563ccaa055269b961c03` |
+| `dao_allowance` | `3287563352b08e120f8b0bfd97136968269c5ef97a1d51ede0a6ec12517abb40` |
+| `dao_registry` | `802fe5eb21cee4bac7dc17a283ff5244519aea8168639aeabc6d3af080adc3f6` |
+| `dao_escrow` | `92309316675eba3908f77a863b5daf16fca995589e503614bd281df1cd062d74` |
+| `dao_shrincs_member` | `d74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144` |
 
 These canonical mainnet hashes are hard-coded, never curried:
 
@@ -441,6 +442,22 @@ A one-sided escrow for grants, contractor payments, vesting and bounties. It is 
 - A passed proposal cancels or approves by putting the `SEND_MESSAGE` in its payload conditions.
 - Payloads SHOULD use mode `0x12` to the escrow's puzzle hash: it stays valid while unlocked tranches are released during the timelock.
 
+### 13. `dao_shrincs_member` (CHIP-0043 post-quantum SHRINCS member puzzle)
+
+A drop-in post-quantum (or hybrid classical + post-quantum M-of-N) CHIP-0043 member puzzle for `dao_council`, guardian, 1p1v registrar, and escrow arbiter singletons, porting Bram Cohen's [`chialisp-shrincs`](https://github.com/bramcohen/chialisp-shrincs) (`verify.clsp`, pinned to SHRINCS BIP draft `a5891ec5b360a732c097e1d6af1ae59515a2560a`).
+
+**Curried:** `PUBLIC_KEY` (`48` bytes: `pk_seed[16] || sl_root[16] || sf_root[16]`).
+
+**Solution:** `(Delegated_Puzzle my_id signature)`. When invoked inside `dao_council`, `dao_council` supplies `sha256tree(delegated_puzzle)` as `Delegated_Puzzle` and passes `member_solution = (my_id signature)`.
+
+| Mode (`HEIGHT = signature[0]`) | Signature Geometry | Verification & Conditions |
+|---|---|---|
+| `HEIGHT < 255` (stateful FXMSS / WOTS+C) | `depth = 255 − HEIGHT`, `index_bytes = depth > 64 ? 8 : ⌈depth / 8⌉`, total `531 + index_bytes + 16 × depth` bytes (`548..4,619 B`) | Requires 32-byte `Delegated_Puzzle` and 32-byte `my_id`, verifies FXMSS/WOTS+C signature against `pk_seed \|\| sf_root` over `MESSAGE_HASH = sha256(Delegated_Puzzle \|\| my_id)` (`ctx = b""`), and emits `(ASSERT_MY_COIN_ID my_id)` |
+| `HEIGHT = 255` (stateless SLH-DSA fallback) | Fixed `5,777` bytes | Requires 32-byte `Delegated_Puzzle` and 32-byte `my_id`, verifies stateless SLH-DSA signature against `pk_seed \|\| sl_root` over `MESSAGE_HASH = sha256(Delegated_Puzzle \|\| my_id)` (`ctx = b""`), and emits `(ASSERT_MY_COIN_ID my_id)` |
+
+- **Zero overhead when unrevealed:** Because `dao_council` commits member puzzles inside `MEMBERS_ROOT` (`leaf = sha256(1, sha256tree(member_puzzle))`), an unrevealed `dao_shrincs_member` backup leaf adds `0` bytes to routine classical spends while preserving quantum-safe recovery or hybrid M-of-N (`secp256r1_member` + `dao_shrincs_member`) quorums under the same launcher ID.
+- **Stateful leaf non-reuse:** Signers and hardware/Ring-0 drivers MUST strictly advance the stateful FXMSS leaf index monotonically per 48-byte `PUBLIC_KEY` and NEVER sign two distinct messages at the same stateful leaf index; stateless callers MUST use the `HEIGHT = 255` SLH-DSA path (`5,777 B`).
+
 ### Deployment
 
 1. Launch the guardian, council and (for 1p1v) registrar `dao_council` singletons. For 1p1v, choose the issuer's BLS key.
@@ -465,7 +482,7 @@ A one-sided escrow for grants, contractor payments, vesting and bounties. It is 
 
 ## Test Cases
 
-[`tests/test_opus_dao.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tests/test_opus_dao.py) validates every bundle with `chia_rs` (`get_conditions_from_spendbundle`, `validate_clvm_and_signature` in `MEMPOOL_MODE`, `check_time_locks`). Each attack must be rejected *for its expected reason*: the exact raised message, or the exact consensus error. Current result: **129/129 scenarios pass** (37 functional/control, 90 attacks, 2 fuzzers), plus **7 branch-coverage edge suites** (**136/136** total suites across both Opus Chialisp and Rue `v0.11.0`) achieving **100% Chialisp bytecode branch coverage (`380/380` branch arms)** across all 12 puzzles (`tools/clsp_coverage.py --fail-under 100`).
+[`tests/test_opus_dao.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tests/test_opus_dao.py) validates every bundle with `chia_rs` (`get_conditions_from_spendbundle`, `validate_clvm_and_signature` in `MEMPOOL_MODE`, `check_time_locks`). Each attack must be rejected *for its expected reason*: the exact raised message, or the exact consensus error. Current result: **132/132 scenarios pass** (39 functional/control, 91 attacks, 2 fuzzers), plus **8 branch-coverage edge suites** (**140/140** total suites across both Opus Chialisp 26 and Rue `0.13.1`) achieving **100% Chialisp bytecode branch coverage (`412/412` branch arms)** across all 13 puzzles (`tools/clsp_coverage.py --fail-under 100`).
 
 - **Functional flows:** full lifecycle; vault absorb; 2-of-3 council payout (BLS and secp256r1); council of a WebAuthn passkey + a sub-DAO singleton; council CAT and NFT payouts with independent caps; epoch rollover; guardian veto; bond forfeit vs. refund; expiry; late-finalize refund; treasury upgrade; module rotation; lockup exit; genesis bootstrap; relative quorum boundary; governance mint and melt; mid-flight mint vs. snapshot; bounded log under maximal churn; reject; 1p1v enroll + vote; immediate revoke; key rotation; aggregator rebase; 40-lockup batch; payload decoder (including DataLayer store, DID singletons, NFT/launcher warning, and untrusted `REMARK` sanitization).
 - **Tally integrity:** forged eve tallies; forged child; vote record with no lockup; double-counted lockup; re-vote; under-reported CAT amount; zero-amount vote record or lockup spend (`amount <= 0`).
@@ -478,7 +495,7 @@ A one-sided escrow for grants, contractor payments, vesting and bounties. It is 
 - **Escrow:** proposal-funded 3-tranche grant (time, council-approved milestone, time); clawback by proposal after a tranche vests mid-flight (released + refunded = deposit); treasury milestone approval with a coin-bound `0x17` message; expiry refund; CAT2 and NFT1 escrows; council-funded escrow; dust sweep. Attacks: early release; milestone without approval; impostor arbiter (same inner puzzle, other launcher); arbiter cancel; forged treasury cancel; amount lie; approval replayed on a sibling escrow; approval for the wrong tranche; early refund; release after expiry; clawback diverted to a dust coin; clawback or release diverted to a suffix-matching decoy coin (`k > 0` parent lineage check); non-canonical mode `0x0012`. The decoder checks escrow terms and flags an escrow that can never release.
 - **Fuzzers:** `dao_registry` vs. a Python indexed-Merkle-tree model (roots, requests, epoch-bound attestations, duplicate refusals); `SUPPLY_LOG` vs. a Python model (updates, pruning, bound, no under-count, monotone snapshot).
 
-Measured mempool costs (including 12,000 per byte) are listed in the [README](../assets/chip-dcarrith-chia-dao-standard/opus/README.md#measured-costs). Highlights: vote batch of 1 / 40 lockups ≈ 139.9M / 2,304.6M; ≈ 55.5M per extra lockup (at most 97 per bundle); execute ≈ 211.9M; a treasury spend with a maximal `SUPPLY_LOG` ≈ 94.3M.
+Measured mempool costs (including 12,000 per byte) are listed in the [README](../assets/chip-dcarrith-chia-dao-standard/opus/README.md#measured-costs). Highlights: vote batch of 1 / 40 lockups ≈ 135.9M / 2,271.6M; ≈ 54.8M per extra lockup (at most 98 per bundle); execute ≈ 206.4M; a treasury spend with a maximal `SUPPLY_LOG` ≈ 93.2M.
 
 ### Live `testnet11` Validation (`chia-node-0` Full Node)
 
@@ -493,12 +510,12 @@ All 12 `chia-dao-v1` puzzles were deployed and exercised end-to-end across 4 seq
 
 ## Reference Implementation
 
-All normative Chialisp files are in [`assets/chip-dcarrith-chia-dao-standard/opus/`](../assets/chip-dcarrith-chia-dao-standard/opus/), accompanied by a complete, statically typed [Rue `v0.11.0` implementation](../assets/chip-dcarrith-chia-dao-standard/rue/) ([`rue/mod_hashes.json`](../assets/chip-dcarrith-chia-dao-standard/rue/mod_hashes.json)) achieving 100% byte-for-byte condition S-expression and consensus validation parity across 29 head-to-head CLVM benchmark scenarios and all 136 test suites (`27,222 B` vs. `28,597 B` compiled size, `-4.81%`; `-4.14%` mean mempool CLVM cost):
+All normative Chialisp 26 files are in [`puzzles/opus/`](../assets/chip-dcarrith-chia-dao-standard/opus/), accompanied by a complete, statically typed [Rue `0.13.1` implementation](../assets/chip-dcarrith-chia-dao-standard/rue/) ([`puzzles/rue/mod_hashes.json`](../assets/chip-dcarrith-chia-dao-standard/rue/mod_hashes.json)) achieving 100% byte-for-byte condition S-expression and consensus validation parity across 31 head-to-head CLVM benchmark scenarios and all 140 test suites (`31,764 B` Opus Chialisp 26 vs. `25,554 B` Rue `0.13.1` compiled size; `-19.55%` smaller in Rue `0.13.1`):
 
-- Puzzles: [`dao_treasury.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_treasury.clsp), [`dao_proposal.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_proposal.clsp), [`dao_vote_lockup.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_vote_lockup.clsp), [`dao_member_lockup.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_member_lockup.clsp), [`p2_dao_vault.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/p2_dao_vault.clsp), [`dao_vault_payout.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_vault_payout.clsp), [`dao_council.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_council.clsp), [`dao_gov_tail.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_gov_tail.clsp), [`dao_mint_eve.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_mint_eve.clsp), [`dao_allowance.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_allowance.clsp), [`dao_registry.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_registry.clsp), [`dao_escrow.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_escrow.clsp)
-- Companion Rue `v0.11.0` suite: [`rue/puzzles/`](../assets/chip-dcarrith-chia-dao-standard/rue/puzzles/), [`rue/build.py`](../assets/chip-dcarrith-chia-dao-standard/rue/build.py), [`rue/README.md`](../assets/chip-dcarrith-chia-dao-standard/rue/README.md), [`tools/benchmark_opus_vs_rue.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/benchmark_opus_vs_rue.py), [`benchmark-report.md`](../assets/chip-dcarrith-chia-dao-standard/benchmark-report.md)
-- Libraries: [`include/dao_lib.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/dao_lib.clib), [`include/lockup_lib.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/lockup_lib.clib), [`include/condition_codes.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/condition_codes.clib)
-- Agent & Voter Tooling: [`AGENTS.md`](../assets/chip-dcarrith-chia-dao-standard/AGENTS.md), [`constants.json`](../assets/chip-dcarrith-chia-dao-standard/constants.json), [`tools/self_check.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/self_check.py), [`tools/build_llms_full.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/build_llms_full.py), [`llms-full.txt`](../assets/chip-dcarrith-chia-dao-standard/llms-full.txt)
+- Puzzles: [`dao_treasury.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_treasury.clsp), [`dao_proposal.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_proposal.clsp), [`dao_vote_lockup.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_vote_lockup.clsp), [`dao_member_lockup.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_member_lockup.clsp), [`p2_dao_vault.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/p2_dao_vault.clsp), [`dao_vault_payout.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_vault_payout.clsp), [`dao_council.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_council.clsp), [`dao_gov_tail.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_gov_tail.clsp), [`dao_mint_eve.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_mint_eve.clsp), [`dao_allowance.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_allowance.clsp), [`dao_registry.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_registry.clsp), [`dao_escrow.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_escrow.clsp), [`dao_shrincs_member.clsp`](../assets/chip-dcarrith-chia-dao-standard/opus/dao_shrincs_member.clsp)
+- Companion Rue `0.13.1` suite: [`puzzles/rue/puzzles/`](../assets/chip-dcarrith-chia-dao-standard/rue/puzzles/), [`puzzles/rue/build.py`](../assets/chip-dcarrith-chia-dao-standard/rue/build.py), [`puzzles/rue/README.md`](../assets/chip-dcarrith-chia-dao-standard/rue/README.md), [`tools/benchmark_opus_vs_rue.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/benchmark_opus_vs_rue.py)
+- Libraries: [`include/dao_lib.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/dao_lib.clib), [`include/lockup_lib.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/lockup_lib.clib), [`include/dao_shapes.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/dao_shapes.clib), [`include/shapes.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/shapes.clib), [`include/pack.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/pack.clib), [`include/condition_codes.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/condition_codes.clib), [`include/shrincs.clib`](../assets/chip-dcarrith-chia-dao-standard/opus/include/shrincs.clib)
+- Agent & Voter Tooling: [`puzzles/AGENTS.md`](../assets/chip-dcarrith-chia-dao-standard/AGENTS.md), [`puzzles/constants.json`](../assets/chip-dcarrith-chia-dao-standard/constants.json), [`tools/self_check.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/self_check.py), [`tools/build_llms_full.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/build_llms_full.py), [`puzzles/llms-full.txt`](../assets/chip-dcarrith-chia-dao-standard/llms-full.txt)
 - Architecture walkthrough (diagrams for every feature): [`ARCHITECTURE.md`](../assets/chip-dcarrith-chia-dao-standard/opus/ARCHITECTURE.md)
 - Build, test and tools: [`build.py`](../assets/chip-dcarrith-chia-dao-standard/opus/build.py), [`tests/`](../assets/chip-dcarrith-chia-dao-standard/opus/tests/), [`tools/decode_payload.py`](../assets/chip-dcarrith-chia-dao-standard/opus/tools/decode_payload.py)
 - Docs: [`README.md`](../assets/chip-dcarrith-chia-dao-standard/opus/README.md) (operator guide, red-team findings)
@@ -530,7 +547,7 @@ All normative Chialisp files are in [`assets/chip-dcarrith-chia-dao-standard/opu
 - **Vote renting.** Atomic borrow-and-vote is impossible (tokens stay locked until the window closes), but renting or buying votes for the whole window is an economic risk no bearer-key scheme prevents.
 - **Conservative snapshot.** The snapshot can over-count by mints that land within about `G + 64` blocks after `s_eff`, which errs toward refusing execution. Tokens minted or members enrolled later can vote but aren't in the denominator.
 - **Governance mints of membership tokens.** Governance `supply_ops` cannot melt non-vault coins on-chain (closing C6 for melts), though a passed proposal can still mint tokens via `dao_mint_eve`. The decoder flags all `supply_ops`.
-- **Contention is reduced, not removed.** Each vote batch spends the proposal singleton. At most 97 lockups fit in one bundle; very large electorates may need a CHIP-0058-style tally.
+- **Contention is reduced, not removed.** Each vote batch spends the proposal singleton. At most 98 lockups fit in one bundle; very large electorates may need a CHIP-0058-style tally.
 - **Upgrade power.** A passed proposal can replace the treasury module. The timelock, guardian review and payload decoding are the safeguards.
 - **Payload conditions** are restricted on-chain by `filter_payload` to a positive allowlist of canonical `REMARK` (`0x01`) and canonical 4-element `SEND_MESSAGE` (`0x42`) in modes `0x12` or `0x17` to a 32-byte receiver. Voters should still inspect decoded messages to vault coins, escrows, or external singletons.
 - **Escrow ordering and races.** Tranches release strictly in order, so an unapproved milestone blocks later tranches until a clawback or expiry. Once a tranche has unlocked, the beneficiary can release it before a pending clawback executes. Because intermediate states (`k > 0`) verify parent lineage inductively from `k = 0`, a decoy coin cannot intercept a mode-`0x12` clawback without funding 100% of `Σ SCHEDULE` at `k = 0` (which is sent to `REFUND_PH` on cancel). Two-sided escrow is out of scope (use Offers).
@@ -540,13 +557,12 @@ All normative Chialisp files are in [`assets/chip-dcarrith-chia-dao-standard/opu
 
 ## Additional Assets
 
-All files associated with this CHIP are located under [`assets/chip-dcarrith-chia-dao-standard/`](../assets/chip-dcarrith-chia-dao-standard/) (to be renamed `assets/chip-<XXXX>/` upon CHIP number assignment per [CHIP-0001](https://github.com/Chia-Network/chips/blob/main/CHIPs/chip-0001.md)):
+None beyond the reference implementation files listed above.
 
-- [`assets/chip-dcarrith-chia-dao-standard/constants.json`](../assets/chip-dcarrith-chia-dao-standard/constants.json) — Machine-readable protocol constants, `PARAMS` layout, CHIP-0025 message modes, domain tags, and all 24 Opus & Rue `mod_hashes`.
-- [`assets/chip-dcarrith-chia-dao-standard/AGENTS.md`](../assets/chip-dcarrith-chia-dao-standard/AGENTS.md) & [`llms-full.txt`](../assets/chip-dcarrith-chia-dao-standard/llms-full.txt) — `chia-for-agents`-compatible LLM/driver integration guide and full reference bundle.
-- [`assets/chip-dcarrith-chia-dao-standard/opus/`](../assets/chip-dcarrith-chia-dao-standard/opus/) — Normative Chialisp (`*standard-cl-24*`) source puzzles (`.clsp`), compiled bytecode (`.clsp.hex`), shared `.clib` includes, `mod_hashes.json`, `ARCHITECTURE.md`, `README.md`, 136-suite `chia_rs` consensus & attack test suite (`tests/`), and voter/coverage/testnet11 tools (`tools/`).
-- [`assets/chip-dcarrith-chia-dao-standard/rue/`](../assets/chip-dcarrith-chia-dao-standard/rue/) — Companion statically typed Rue `v0.11.0` puzzle suite (`puzzles/*.rue`, `dist/*.clsp.hex`, `mod_hashes.json`, `build.py`).
-- [`assets/chip-dcarrith-chia-dao-standard/benchmark-report.md`](../assets/chip-dcarrith-chia-dao-standard/benchmark-report.md) & [`benchmark.json`](../assets/chip-dcarrith-chia-dao-standard/benchmark.json) — Opus Chialisp vs. Rue `v0.11.0` compiled bytecode & CLVM mempool cost benchmarks.
+## Acknowledgments
+
+- **Bram Cohen** for creating Chia, CLVM, and Chialisp, for authoring the compile-time shape, `pack`, `li`, and `curry_hashes` idioms in [`Chia-Network/chia-gaming`](https://github.com/Chia-Network/chia-gaming/blob/main/clsp/std/shapes.md) adapted in `puzzles/opus/include/`, and for authoring [`bramcohen/chialisp-shrincs`](https://github.com/bramcohen/chialisp-shrincs) (`verify.clsp`, Apache-2.0) ported into `include/shrincs.clib` and `dao_shrincs_member`.
+- **Rigidity (Brandon Haggstrom)** for creating the statically typed **[Rue](https://rue-lang.com)** programming language ([`xch-dev/rue`](https://github.com/xch-dev/rue)) and `rue-cli` compiler used in the companion `puzzles/rue/` implementation, as well as puzzle/simulator primitives across `chia_rs` and [`Chia-Network/chia-for-agents`](https://github.com/Chia-Network/chia-for-agents).
 
 ## Copyright
 

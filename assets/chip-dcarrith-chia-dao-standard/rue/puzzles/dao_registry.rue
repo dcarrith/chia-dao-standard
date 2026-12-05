@@ -15,7 +15,7 @@
 //                      membership CAT to `dao_member_lockup(new_pk, votes_hash)`
 //                      so the rotated key inherits prior votes.
 //
-// Migrated from puzzles/opus/dao_registry.clsp.
+// Migrated from puzzles/opus/dao_registry.clsp (optimized for Rue 0.13.1).
 // Curried:  MOD_HASH  CONFIG  ROOT  SIZE
 // Solution: (registrar_inner_ph treasury_inner_ph ops)
 // ===========================================================================
@@ -63,7 +63,7 @@ export struct RevokeOp {
     next: Bytes32 | nil,
     pubkey: PublicKey,
     votes_hash: Bytes32,
-    epoch: Int | nil,
+    epoch: Int,
     idx: Int,
     path: List<Bytes32>,
 }
@@ -79,20 +79,21 @@ export struct ReenrollOp {
     path: List<Bytes32>,
 }
 
-struct ProcessState {
+// Balanced return layout `((root . (size . outputs)) . (n_mints . (revokes . sigs)))`
+struct ProcessLeft {
     root: Bytes32,
     size: Int,
-    outputs: List<MintOutput>,
-    revokes: List<Any>,
-    sigs: List<Condition>,
+    ...outputs: List<MintOutput>,
 }
 
-fn self_inner_ph(
-    mod_hash: Bytes32,
-    config: RegistryConfig,
-    root: Bytes32,
-    size: Int,
-) -> Bytes32 {
+struct ProcessState {
+    left: ProcessLeft,
+    n_mints: Int,
+    revokes: List<Any>,
+    ...sigs: List<Condition>,
+}
+
+fn self_inner_ph(mod_hash: Bytes32, config: RegistryConfig, root: Bytes32, size: Int) -> Bytes32 {
     curry_tree_hash(
         mod_hash,
         [
@@ -116,9 +117,7 @@ fn fold_path(node: Bytes32, idx: Int, path: List<Bytes32>, depth: Int) -> Bytes3
         raise "registry: bad proof";
     }
     let sib = path.first;
-    if (sib as Bytes).length != 32 {
-        raise "registry: bad proof";
-    }
+    assert (sib as Bytes).length == 32, "registry: bad proof";
     let parent = if (idx & 1) != 0 {
         tree_hash_pair(sib, node)
     } else {
@@ -128,17 +127,13 @@ fn fold_path(node: Bytes32, idx: Int, path: List<Bytes32>, depth: Int) -> Bytes3
 }
 
 fn path_root(node: Bytes32, idx: Int, path: List<Bytes32>) -> Bytes32 {
-    if is_canonical_int(idx) && !(0 > idx) && (MAX_SIZE > idx) {
+    if is_canonical_int(idx) & !(0 > idx) & (MAX_SIZE > idx) {
         return fold_path(node, idx, path, 0);
     }
     raise "registry: bad proof";
 }
 
-fn member_lockup_ph(
-    config: RegistryConfig,
-    pk: PublicKey,
-    votes_hash: Bytes32,
-) -> Bytes32 {
+fn member_lockup_ph(config: RegistryConfig, pk: PublicKey, votes_hash: Bytes32) -> Bytes32 {
     lockup_inner_puzzle_hash(config.lockup_mod_hash, config.max_lock_blocks, pk, votes_hash)
 }
 
@@ -146,13 +141,11 @@ fn attest(
     config: RegistryConfig,
     nullifier: Bytes32,
     pk: PublicKey,
-    epoch: Int | nil,
+    epoch: Int,
     sigs: List<Condition>,
 ) -> List<Condition> {
     if !(config.issuer_pk is nil) {
-        if (config.issuer_pk as Bytes).length != 48 {
-            raise "registry: misconfigured";
-        }
+        assert (config.issuer_pk as Bytes).length == 48, "registry: misconfigured";
         return [
             AggSigUnsafe {
                 public_key: config.issuer_pk,
@@ -171,26 +164,16 @@ fn attest(
 }
 
 fn semantic(ops: List<Any>) -> List<Any> {
-    if ops is nil {
-        return nil;
-    }
-    let op = unchecked_cast::<(Int, (Bytes32, Any))>(ops.first);
-    let kind = op.first;
-    let nullifier = op.rest.first;
-    let head = if kind == OP_REVOKE {
-        [OP_REVOKE, nullifier]
-    } else {
-        let rest_pair = unchecked_cast::<(PublicKey, Any)>(op.rest.rest);
-        [kind, nullifier, rest_pair.first]
-    };
-    [head, ...semantic(ops.rest)]
-}
-
-fn list_len(items: List<Any>) -> Int {
-    if items is nil {
-        0
-    } else {
-        1 + list_len(items.rest)
+    for raw_op in ops {
+        let op = unchecked_cast::<(Int, (Bytes32, Any))>(raw_op);
+        let kind = op.first;
+        let nullifier = op.rest.first;
+        if kind == OP_REVOKE {
+            [OP_REVOKE, nullifier]
+        } else {
+            let rest_pair = unchecked_cast::<(PublicKey, Any)>(op.rest.rest);
+            [kind, nullifier, rest_pair.first]
+        }
     }
 }
 
@@ -200,11 +183,12 @@ fn process(
     root: Bytes32,
     size: Int,
     outputs: List<MintOutput>,
+    n_mints: Int,
     revokes: List<Any>,
     sigs: List<Condition>,
 ) -> ProcessState {
     if ops is nil {
-        return ProcessState { root, size, outputs, revokes, sigs };
+        return ProcessState { left: ProcessLeft { root, size, outputs }, n_mints, revokes, sigs };
     }
 
     let head = unchecked_cast::<(Int, Any)>(ops.first);
@@ -216,22 +200,22 @@ fn process(
         let ln = op.low_leaf.next;
         let upper_ok = (ln is nil) || ((ln as Bytes) > (op.nullifier as Bytes));
         let valid_low = ((op.nullifier as Bytes).length == 32)
-            && ((op.pubkey as Bytes).length == 48)
-            && (size > op.low_idx)
-            && ((op.nullifier as Bytes) > lv)
+                & ((op.pubkey as Bytes).length == 48)
+                & (size > op.low_idx)
+                & ((op.nullifier as Bytes) > lv)
             && upper_ok
             && (path_root(leaf_node(op.low_leaf), op.low_idx, op.low_path) == root);
-        if !valid_low {
-            raise "registry: invalid enroll";
-        }
+        assert valid_low, "registry: invalid enroll";
         let root1 = path_root(
-            leaf_node(ImtLeaf { value: op.low_leaf.value, next: op.nullifier, data: op.low_leaf.data }),
+            leaf_node(ImtLeaf {
+                value: op.low_leaf.value,
+                next: op.nullifier,
+                data: op.low_leaf.data,
+            }),
             op.low_idx,
             op.low_path,
         );
-        if path_root(EMPTY_NODE, size, op.new_path) != root1 {
-            raise "registry: invalid enroll";
-        }
+        assert path_root(EMPTY_NODE, size, op.new_path) == root1, "registry: invalid enroll";
         let new_root = path_root(
             leaf_node(ImtLeaf { value: op.nullifier, next: ln, data: [1, op.pubkey, nil] }),
             size,
@@ -248,8 +232,9 @@ fn process(
             new_root,
             size + 1,
             [out, ...outputs],
+            n_mints + 1,
             revokes,
-            attest(config, op.nullifier, op.pubkey, nil, sigs),
+            attest(config, op.nullifier, op.pubkey, 0, sigs),
         );
     }
 
@@ -261,18 +246,29 @@ fn process(
             data: [1, op.pubkey, op.epoch],
         };
         let valid_rev = ((op.votes_hash as Bytes).length == 32)
-            && (size > op.idx)
+                & (size > op.idx)
             && (path_root(leaf_node(cur_leaf), op.idx, op.path) == root);
-        if !valid_rev {
-            raise "registry: invalid revoke";
-        }
+        assert valid_rev, "registry: invalid revoke";
         let new_root = path_root(
-            leaf_node(ImtLeaf { value: op.nullifier, next: op.next, data: [nil, op.votes_hash, op.epoch] }),
+            leaf_node(ImtLeaf {
+                value: op.nullifier,
+                next: op.next,
+                data: [nil, op.votes_hash, op.epoch],
+            }),
             op.idx,
             op.path,
         );
         let rev_req = [REQ_SUPPLY, member_lockup_ph(config, op.pubkey, op.votes_hash), -1];
-        return process(config, ops.rest, new_root, size, outputs, [rev_req, ...revokes], sigs);
+        return process(
+            config,
+            ops.rest,
+            new_root,
+            size,
+            outputs,
+            n_mints,
+            [rev_req, ...revokes],
+            sigs,
+        );
     }
 
     if kind == OP_REENROLL {
@@ -284,13 +280,15 @@ fn process(
             data: [nil, op.votes_hash, op.epoch],
         };
         let valid_re = ((op.new_pubkey as Bytes).length == 48)
-            && (size > op.idx)
+                & (size > op.idx)
             && (path_root(leaf_node(revoked_leaf), op.idx, op.path) == root);
-        if !valid_re {
-            raise "registry: invalid reenroll";
-        }
+        assert valid_re, "registry: invalid reenroll";
         let new_root = path_root(
-            leaf_node(ImtLeaf { value: op.nullifier, next: op.next, data: [1, op.new_pubkey, new_epoch] }),
+            leaf_node(ImtLeaf {
+                value: op.nullifier,
+                next: op.next,
+                data: [1, op.new_pubkey, new_epoch],
+            }),
             op.idx,
             op.path,
         );
@@ -305,6 +303,7 @@ fn process(
             new_root,
             size,
             [out, ...outputs],
+            n_mints + 1,
             revokes,
             attest(config, op.nullifier, op.new_pubkey, new_epoch, sigs),
         );
@@ -324,27 +323,23 @@ export fn main(
 ) -> List<Condition> {
     let issuer_ok = (config.issuer_pk is nil) || ((config.issuer_pk as Bytes).length == 48);
     let valid_cfg = ((config.treasury_id as Bytes).length == 32)
-        && ((config.registrar_id as Bytes).length == 32)
+            & ((config.registrar_id as Bytes).length == 32)
         && issuer_ok
         && ((config.lockup_mod_hash as Bytes).length == 32)
-        && ((config.mint_eve_mod_hash as Bytes).length == 32)
-        && ((root as Bytes).length == 32)
-        && is_canonical_int(size)
-        && (size > 0);
-    if !valid_cfg {
-        raise "registry: misconfigured";
-    }
-    if ops is nil {
-        raise "registry: empty batch";
-    }
+            & ((config.mint_eve_mod_hash as Bytes).length == 32)
+            & ((root as Bytes).length == 32)
+            & is_canonical_int(size)
+            & (size > 0);
+    assert valid_cfg, "registry: misconfigured";
+    assert !(ops is nil), "registry: empty batch";
 
-    let st = process(config, ops, root, size, nil, nil, nil);
-    let requests = if !(st.outputs is nil) {
+    let st = process(config, ops, root, size, nil, 0, nil, nil);
+    let requests = if !(st.left.outputs is nil) {
         [
             [
                 REQ_SUPPLY,
-                mint_eve_puzzle_hash(config.mint_eve_mod_hash, st.outputs),
-                list_len(st.outputs),
+                mint_eve_puzzle_hash(config.mint_eve_mod_hash, st.left.outputs),
+                st.n_mints,
             ],
             ...st.revokes,
         ]
@@ -365,7 +360,7 @@ export fn main(
             receiver: [singleton_puzzle_hash(config.treasury_id, treasury_inner_ph)],
         },
         CreateCoin {
-            puzzle_hash: self_inner_ph(mod_hash, config, st.root, st.size),
+            puzzle_hash: self_inner_ph(mod_hash, config, st.left.root, st.left.size),
             amount: 1,
             memos: Memos { value: [config.treasury_id] },
         },

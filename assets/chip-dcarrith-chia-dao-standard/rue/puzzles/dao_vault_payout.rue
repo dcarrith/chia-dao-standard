@@ -18,43 +18,35 @@ export struct PayoutSpec {
 
 struct PayAccumulator {
     total: Int,
-    conds: List<Condition>,
+    ...conds: List<Condition>,
 }
 
-fn pay(
-    payments: List<PayoutSpec>,
-    total: Int,
-    conds: List<Condition>,
-) -> PayAccumulator {
+fn pay(payments: List<PayoutSpec>, total: Int, conds: List<Condition>) -> PayAccumulator {
     if payments is nil {
         return PayAccumulator { total, conds };
     }
 
     let item = payments.first;
-    if !(item.amount > 0) {
-        raise "payout: non-positive amount";
-    }
+    assert item.amount > 0, "payout: non-positive amount";
 
     let created = CreateCoin {
         puzzle_hash: item.puzzle_hash,
         amount: item.amount,
-        memos: if item.memos is nil { nil } else { Memos { value: item.memos } },
+        memos: if item.memos is nil {
+            nil
+        } else {
+            Memos { value: item.memos }
+        },
     };
 
     pay(payments.rest, total + item.amount, [created, ...conds])
 }
 
-export fn main(
-    change_ph: Bytes32,
-    payments: List<PayoutSpec>,
-    my_amount: Int,
-) -> List<Condition> {
+export fn main(change_ph: Bytes32, payments: List<PayoutSpec>, my_amount: Int) -> List<Condition> {
     let acc = pay(payments, 0, nil);
     let change = my_amount - acc.total;
 
-    if !(change > -1) {
-        raise "payout: insufficient funds in coin";
-    }
+    assert change > -1, "payout: insufficient funds in coin";
 
     let outputs: List<Condition> = if change != 0 {
         [CreateCoin { puzzle_hash: change_ph, amount: change }, ...acc.conds]

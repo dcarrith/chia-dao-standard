@@ -8,42 +8,6 @@
 ;   CAT  - used as the CAT2 inner puzzle (amounts are in CAT mojos)
 ;   NFT1 - used as the NFT ownership layer's inner (p2) puzzle; amount 1, one tranche
 ;
-; The escrow is funded like any other payee: a governance payout (dao_vault_payout) or a
-; council allowance payout sends coins to this puzzle hash. dao_treasury needs no changes.
-;
-; STATE IS THE COIN AMOUNT. The puzzle hash never changes while funds are released, so the
-; escrow has one stable identity (its puzzle hash) that a proposal can commit to long before
-; it executes. Tranches are released strictly in order. The coin's amount must equal the
-; sum of a suffix of SCHEDULE, and that suffix is the remaining state. Amounts are positive,
-; so suffix sums strictly decrease and the state is unambiguous. A coin at this puzzle hash
-; whose amount matches no suffix (dust, a mis-funded deposit) can't release or be cancelled;
-; it can only go back to REFUND_PH at expiry.
-;
-; Spend paths (solution action):
-;   1 release - pays the next tranche to BENEFICIARY_PH and recreates the escrow with the
-;               rest. Allowed only before EXPIRY, after the tranche's unlock time, and (for a
-;               milestone tranche) with an approval message from the ARBITER or TREASURY
-;               singleton:
-;                 sha256("chia-dao-v1-escrow-release" (sha256 1 tranche_index))
-;               A time-only tranche can be released by anyone (permissionless vesting).
-;   2 cancel  - clawback. All unreleased funds go to REFUND_PH. Only the TREASURY can do
-;               this, i.e. only through a passed proposal whose payload emits:
-;                 sha256("chia-dao-v1-escrow-cancel")
-;               The arbiter can approve milestones but can NEVER cancel.
-;   3 expire  - after EXPIRY anyone may return the whole coin to REFUND_PH.
-;
-; Approval / cancel messages are CHIP-25 messages from a singleton's full puzzle hash, rebuilt
-; on-chain from its launcher ID. The receiver may be committed either way:
-;   0x12 puzzle -> puzzle : bound to this escrow's (stable) puzzle hash. Safe to put in a
-;                           proposal payload that executes days later.
-;   0x17 puzzle -> coin   : bound to the exact current escrow coin ID.
-; A NONCE in CONFIG makes two escrows with otherwise identical terms distinct puzzles, so a
-; message for one can never be consumed by the other.
-;
-; Invariants: the beneficiary can't redirect funds (every destination is curried); released
-; plus refunded always equals the deposit (change is computed on-chain from the asserted
-; amount); nothing is ever released after EXPIRY.
-;
 ; Curried:
 ;   MOD_HASH - tree hash of this uncurried module
 ;   CONFIG   - (NONCE TREASURY_ID ARBITER_ID BENEFICIARY_PH REFUND_PH EXPIRY)
@@ -61,7 +25,7 @@
 ; ===========================================================================
 (mod (MOD_HASH CONFIG SCHEDULE my_amount action args)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
 
@@ -70,13 +34,13 @@
   (defconstant ACT_EXPIRE 3)
 
   (defun self_inner_ph (MOD_HASH CONFIG SCHEDULE)
-    (curry_hashes MOD_HASH (list (sha256 1 MOD_HASH) (sha256tree CONFIG) (sha256tree SCHEDULE)))
+    (curry_hashes MOD_HASH (sha256 1 MOD_HASH) (sha256tree CONFIG) (sha256tree SCHEDULE))
   )
 
   ; Total of SCHEDULE. Every tranche needs amount > 0 and 0 <= unlock < EXPIRY.
   (defun schedule_total (EXPIRY schedule)
     (if schedule
-        (assign (unlock amount) (f schedule)
+        (assign (unlock amount . _rest_tranche) (f schedule)
           (if (all (> amount 0) (> unlock -1) (> EXPIRY unlock))
               (+ amount (schedule_total EXPIRY (r schedule)))
               (x "escrow: bad tranche")))
@@ -84,32 +48,26 @@
   )
 
   ; Find the suffix of SCHEDULE whose total (REMAINING) equals MY_AMOUNT.
-  ; Returns (index prev_amount . suffix); the head of the suffix is the next tranche to release,
-  ; and prev_amount is 0 at index 0 or the immediately preceding tranche's amount at index > 0.
+  ; Returns improper shape `(idx prev_amount . suffix)`.
   (defun locate (schedule remaining idx prev_amount my_amount)
     (if schedule
         (if (= remaining my_amount)
             (c idx (c prev_amount schedule))
-            (assign (unlock amount) (f schedule)
+            (assign (unlock amount . _rest_tranche) (f schedule)
               (locate (r schedule) (- remaining amount) (+ idx 1) amount my_amount)))
         (x "escrow: amount matches no schedule state"))
   )
 
-  ; For intermediate states (prev_amount > 0, i.e. idx > 0), prove our parent had this exact outer
-  ; puzzle hash (bare XCH or CAT2 wrapper) and the immediately preceding suffix sum. Because only
-  ; ACT_RELEASE recreates self_inner_ph, this inductively proves the coin descended from a full
-  ; schedule_total deposit at idx = 0 and blocks "tiny-tail" suffix decoy coins from intercepting
-  ; a mode-0x12 cancel or milestone approval message.
-  (defun parent_check (prev_amount my_amount lineage)
+  ; Prepends parent-lineage assertions onto TAIL when `prev_amount > 0` (idx > 0).
+  (defun parent_check (prev_amount my_amount lineage tail)
     (if prev_amount
         (assign (pp_id my_ph) lineage
-          (list (list ASSERT_MY_PUZZLEHASH my_ph)
-                (list ASSERT_MY_PARENT_ID (coinid pp_id my_ph (+ my_amount prev_amount)))))
-        ())
+          (c (list ASSERT_MY_PUZZLEHASH my_ph)
+             (c (list ASSERT_MY_PARENT_ID (coinid pp_id my_ph (+ my_amount prev_amount))) tail)))
+        tail)
   )
 
-  ; RECEIVE_MESSAGE from SENDER_PH, receiver committed as our puzzle hash (0x12) or our coin
-  ; ID (0x17). `=` compares atoms byte-for-byte, so non-canonical encodings like 0x0012 fail.
+  ; RECEIVE_MESSAGE from SENDER_PH, receiver committed as our puzzle hash (0x12) or coin ID (0x17).
   (defun receive (mode msg sender_ph)
     (if (any (= mode MSG_PUZZLE_TO_PUZZLE) (= mode MSG_PUZZLE_TO_COIN))
         (list RECEIVE_MESSAGE mode msg sender_ph)
@@ -124,44 +82,40 @@
         (x "escrow: approver is not the arbiter or the treasury"))
   )
 
-  (defun release (MOD_HASH CONFIG SCHEDULE TREASURY_ID ARBITER_ID BENEFICIARY_PH EXPIRY my_amount args state)
+  (defun release (MOD_HASH CONFIG SCHEDULE TREASURY_ID ARBITER_ID BENEFICIARY_PH EXPIRY
+                  my_amount args (idx prev_amount . suffix))
     (assign
-      (idx prev_amount . suffix) state
       (unlock amount needs_approval) (f suffix)
       remainder (- my_amount amount)
-      (approval_conds . lineage)
-        (if needs_approval
-            (assign (approver_id approver_inner_ph mode . rest) args
-              (c (list (approval TREASURY_ID ARBITER_ID approver_id approver_inner_ph mode idx)) rest))
-            (c () args))
-      (c (list ASSERT_BEFORE_SECONDS_ABSOLUTE EXPIRY)
-        (c (list CREATE_COIN BENEFICIARY_PH amount (list BENEFICIARY_PH))
-          (merge_lists
-            (parent_check prev_amount my_amount lineage)
-            (merge_lists
-              (if unlock (list (list ASSERT_SECONDS_ABSOLUTE unlock)) ())
-              (merge_lists
-                approval_conds
-                (if remainder
-                    (list (list CREATE_COIN (self_inner_ph MOD_HASH CONFIG SCHEDULE) remainder (list TREASURY_ID)))
-                    ())))))))
+      tail0 (if remainder
+                (list (list CREATE_COIN (self_inner_ph MOD_HASH CONFIG SCHEDULE) remainder (list TREASURY_ID)))
+                ())
+      (assign
+        (tail1 . lineage)
+          (if needs_approval
+              (assign (approver_id approver_inner_ph mode . rest) args
+                (c (c (approval TREASURY_ID ARBITER_ID approver_id approver_inner_ph mode idx) tail0) rest))
+              (c tail0 args))
+        (c (list ASSERT_BEFORE_SECONDS_ABSOLUTE EXPIRY)
+           (c (list CREATE_COIN BENEFICIARY_PH amount (list BENEFICIARY_PH))
+              (parent_check prev_amount my_amount lineage
+                (if unlock (c (list ASSERT_SECONDS_ABSOLUTE unlock) tail1) tail1))))))
   )
 
   (assign
     (NONCE TREASURY_ID ARBITER_ID BENEFICIARY_PH REFUND_PH EXPIRY) CONFIG
     refund (list CREATE_COIN REFUND_PH my_amount (list REFUND_PH))
-    (if (all (= (strlen TREASURY_ID) 32)
-             (any (not ARBITER_ID) (= (strlen ARBITER_ID) 32))
-             (= (strlen BENEFICIARY_PH) 32)
-             (= (strlen REFUND_PH) 32)
-             (= (+ 0 EXPIRY) EXPIRY)
+    (if (all (b32 TREASURY_ID)
+             (any (not ARBITER_ID) (b32 ARBITER_ID))
+             (b32 BENEFICIARY_PH)
+             (b32 REFUND_PH)
+             (canon_int EXPIRY)
              (> EXPIRY 0))
         (c (list ASSERT_MY_AMOUNT my_amount)
           (if (= action ACT_EXPIRE)
               (if args
                   (x "escrow: bad args")
                   (list (list ASSERT_SECONDS_ABSOLUTE EXPIRY) refund))
-              ; release and cancel both require a genuine schedule state
               (assign
                 state (locate SCHEDULE (schedule_total EXPIRY SCHEDULE) 0 0 my_amount)
                 (if (= action ACT_RELEASE)
@@ -170,8 +124,8 @@
                         (assign (treasury_inner_ph mode . lineage) args
                           (c (receive mode (sha256 "chia-dao-v1-escrow-cancel")
                                       (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
-                            (c refund
-                               (parent_check (f (r state)) my_amount lineage))))
+                             (c refund
+                                (parent_check (f (r state)) my_amount lineage ()))))
                         (x "escrow: unknown action"))))))
         (x "escrow: misconfigured"))
   )

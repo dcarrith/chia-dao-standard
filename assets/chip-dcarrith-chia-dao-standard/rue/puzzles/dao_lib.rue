@@ -21,12 +21,15 @@ export inline const H_NIL: Bytes32 = tree_hash_atom(nil);
 
 // CHIP-0025 message modes: 0b00SSSRRR (sender bits high, receiver bits low)
 // Per side: 0b100 parent, 0b010 puzzle hash, 0b001 amount, 0b111 full coin id.
-export inline const MSG_COIN_TO_COIN: Int = SENDER_COIN | RECEIVER_COIN;                           // 0x3f
-export inline const MSG_PUZZLE_TO_COIN: Int = SENDER_PUZZLE | RECEIVER_COIN;                       // 0x17
-export inline const MSG_PUZZLE_TO_PUZZLE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE;                   // 0x12
-export inline const MSG_SUPPLY_MODE: Int = SENDER_PUZZLE | SENDER_AMOUNT | RECEIVER_PUZZLE;        // 0x1a
-export inline const MSG_VOTE_MODE: Int = SENDER_COIN | RECEIVER_PUZZLE;                            // 0x3a
-export inline const MSG_REJECT_MODE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE | RECEIVER_AMOUNT;      // 0x13
+export inline const MSG_COIN_TO_COIN: Int = SENDER_COIN | RECEIVER_COIN; // 0x3f
+export inline const MSG_PUZZLE_TO_COIN: Int = SENDER_PUZZLE | RECEIVER_COIN; // 0x17
+export inline const MSG_PUZZLE_TO_PUZZLE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE; // 0x12
+export inline const MSG_SUPPLY_MODE: Int = SENDER_PUZZLE | SENDER_AMOUNT | RECEIVER_PUZZLE; // 0x1a
+export inline const MSG_VOTE_MODE: Int = SENDER_COIN | RECEIVER_PUZZLE; // 0x3a
+
+export inline const MSG_REJECT_MODE: Int = SENDER_PUZZLE
+    | RECEIVER_PUZZLE
+    | RECEIVER_AMOUNT; // 0x13
 
 // Singleton v1.1 melt magic & CAT2 TAIL-reveal magic amount (-113)
 export inline const SINGLETON_MELT_AMOUNT: Int = -113;
@@ -141,7 +144,11 @@ export inline fn module_message(requests: Any) -> Bytes32 {
 
 // Numeric maximum of two integers.
 export inline fn max2(a: Int, b: Int) -> Int {
-    if a > b { a } else { b }
+    if a > b {
+        a
+    } else {
+        b
+    }
 }
 
 // Assert minimal canonical CLVM integer encoding (`(= (+ 0 x) x)`).

@@ -5,48 +5,6 @@
 ; membership coin is minted and melted through the treasury, so the treasury's SUPPLY_LOG is
 ; exactly the number of active members, and relative quorum works for 1p1v DAOs.
 ;
-; Uniqueness. Each member is an IDENTITY, named by a 32-byte nullifier that an off-chain
-; ISSUER derives from a credential (e.g. a proof-of-personhood or KYC provider). The registry
-; stores every nullifier ever enrolled in an INDEXED MERKLE TREE (a sorted linked list
-; committed in a fixed-depth Merkle tree). Enrolling a nullifier needs a proof that it falls
-; strictly between a stored value and its successor, so the same identity can never be
-; enrolled twice, even by a colluding registrar. The issuer signs every (nullifier, key)
-; binding with AGG_SIG_UNSAFE, so the registrar can't invent identities either. Sybil
-; resistance therefore requires BOTH the registrar and the issuer to collude, and it is only as
-; good as the issuer's real-world checks (that part is inherently off-chain).
-;
-; Key rotation without double votes. Revoking a key melts its membership coin immediately and
-; records that coin's ACTIVE_VOTES hash in the identity's leaf. Re-enrolling the identity mints
-; the new key's lockup WITH THE SAME ACTIVE_VOTES, so the new key can't vote again on any
-; proposal the old key already voted on.
-;
-; Fresh consent for every (re)enrollment. Each leaf carries an enrollment EPOCH (() at enroll,
-; +1 on every reenroll) and the issuer signs it. So a registrar that kept an old attestation
-; can't replay it to reinstate a revoked key: reinstatement needs a new issuer signature.
-;
-; Tree: depth 32. Leaf = (value next data); leaf node = sha256(1, sha256tree(leaf)); branch =
-; sha256(2, left, right); an empty slot is the leaf node of (). A path lists siblings from
-; leaf to root, and bit k of the index (LSB first) is 1 when the node at level k is a right
-; child. Leaf 0 is the sentinel (() () ()); next = () means +infinity. Values compare as
-; unsigned bytes (>s). data = (1 pubkey epoch) for an active identity, (() votes_hash epoch)
-; for a revoked one. New leaves are appended at index SIZE.
-;
-; Ops (the registrar approves the SEMANTIC ops; proofs are supplied by whoever builds the
-; spend and checked here):
-;   (1 nullifier pubkey low_leaf low_idx low_path new_path)          enroll   -> (1 nullifier pubkey)
-;   (2 nullifier next pubkey votes_hash epoch idx path)               revoke   -> (2 nullifier)
-;   (3 nullifier new_pubkey next votes_hash epoch idx path)           reenroll -> (3 nullifier new_pubkey)
-;   (epoch is the leaf's current epoch; reenroll stores and attests epoch + 1)
-; Registrar:  SEND_MESSAGE 0x12 sha256("chia-dao-v1-registry" tree(semantic_ops)) <this coin's ph>
-; Issuer:     AGG_SIG_UNSAFE ISSUER_PK sha256("chia-dao-v1-attest" TREASURY_ID nullifier pubkey epoch)
-;             for each enroll / reenroll (skipped when ISSUER_PK = (): registrar-only trust).
-;             The issuer must also never bind one pubkey to two identities: two identities
-;             with the same key would share a lockup puzzle hash.
-; Treasury:   SEND_MESSAGE 0x12 module_message(requests) <treasury ph>, requests =
-;               (2 mint_eve(OUTPUTS) n_mints)       if anything is minted, then
-;               (2 member_lockup(pk, votes_hash) -1) per revoke
-;             OUTPUTS = ((member_lockup(pk, active_votes_hash) 1 ()) ...), newest op first.
-;
 ; Curried:
 ;   MOD_HASH  - tree hash of this uncurried module
 ;   CONFIG    - (TREASURY_ID REGISTRAR_ID ISSUER_PK LOCKUP_MOD_HASH MINT_EVE_MOD_HASH MAX_LOCK_BLOCKS)
@@ -57,7 +15,7 @@
 ; ===========================================================================
 (mod (MOD_HASH CONFIG ROOT SIZE registrar_inner_ph treasury_inner_ph ops)
 
-  (include *standard-cl-24*)
+  (include *standard-cl-26*)
   (include condition_codes.clib)
   (include dao_lib.clib)
 
@@ -70,39 +28,38 @@
   (defconstant OP_REENROLL 3)
   (defconstant REQ_SUPPLY 2)
 
-  ; Reproducible builds: helpers destructure CONFIG in their parameter lists instead of
-  ; repeating accessor chains such as (f (r (r CONFIG))). The cl-23+ CSE optimizer chooses
-  ; between overlapping repeated subexpressions nondeterministically (clvm_tools_rs 0.1.48 and
-  ; 0.4.0), which would make the mod hash vary between builds. build.py checks this.
+  ; Reproducible builds: helpers destructure parameters directly in their argument lists
+  ; rather than repeating overlapping accessor chains inside nested `assign` blocks.
+
+  (defun bad_proof () (x "registry: bad proof"))
+  (defun bad_enroll () (x "registry: invalid enroll"))
 
   (defun self_inner_ph (MOD_HASH CONFIG root size)
-    (curry_hashes MOD_HASH (list (sha256 1 MOD_HASH) (sha256tree CONFIG) (sha256 1 root) (sha256 1 size)))
+    (curry_hashes MOD_HASH (sha256 1 MOD_HASH) (sha256tree CONFIG) (sha256 1 root) (sha256 1 size))
   )
 
   (defun-inline leaf_node (leaf) (sha256 1 (sha256tree leaf)))
 
   (defun fold_path (node idx path depth)
     (if path
-        (if (= (strlen (f path)) 32)
+        (if (b32 (f path))
             (fold_path (if (logand idx 1) (sha256 2 (f path) node) (sha256 2 node (f path)))
                        (lsh idx -1) (r path) (+ depth 1))
-            (x "registry: bad proof"))
-        (if (= depth DEPTH) node (x "registry: bad proof")))
+            (bad_proof))
+        (if (= depth DEPTH) node (bad_proof)))
   )
 
-  ; Root of the tree whose slot IDX holds NODE, given its sibling PATH.
   (defun path_root (node idx path)
-    (if (all (= (+ 0 idx) idx) (not (> 0 idx)) (> MAX_SIZE idx))
+    (if (all (canon_int idx) (not (> 0 idx)) (> MAX_SIZE idx))
         (fold_path node idx path 0)
-        (x "registry: bad proof"))
+        (bad_proof))
   )
 
-  (defun member_lockup_ph ((treasury_id registrar_id issuer_pk lockup_mod_hash mint_eve_mod_hash max_lock_blocks)
-                           pk votes_hash)
-    (lockup_inner_puzzle_hash lockup_mod_hash max_lock_blocks pk votes_hash)
+  (defun member_lockup_ph ((_tid _rid _ipk LOCKUP_MOD_HASH _mem MAX_LOCK_BLOCKS) pk votes_hash)
+    (lockup_inner_puzzle_hash LOCKUP_MOD_HASH MAX_LOCK_BLOCKS pk votes_hash)
   )
 
-  (defun attest ((treasury_id registrar_id issuer_pk) nullifier pk epoch sigs)
+  (defun attest ((treasury_id _rid issuer_pk . _rest_cfg) nullifier pk epoch sigs)
     (if issuer_pk
         (c (list AGG_SIG_UNSAFE issuer_pk (sha256 "chia-dao-v1-attest" treasury_id nullifier pk epoch)) sigs)
         sigs)
@@ -117,51 +74,53 @@
         ())
   )
 
-  (defun list_len (items) (if items (+ 1 (list_len (r items))) 0))
+  ; Verify non-membership against `low_leaf = (lv ln ld)` and return `(root1 . ln)`.
+  (defun verify_low_leaf ((@ low_leaf (lv ln ld)) nullifier pk size low_idx low_path root)
+    (if (all (b32 nullifier)
+             (= (strlen pk) 48)
+             (> size low_idx)
+             (>s nullifier lv)
+             (any (not ln) (>s ln nullifier))
+             (= (path_root (leaf_node low_leaf) low_idx low_path) root))
+        (c (path_root (leaf_node (list lv nullifier ld)) low_idx low_path) ln)
+        (bad_enroll))
+  )
 
-  ; Fold OPS into (root size outputs revoke_requests signature_conditions).
-  (defun process (CONFIG ops root size outputs revokes sigs)
+  ; Fold OPS into balanced `#(root size outputs n_mints revokes sigs)`.
+  (defun process (CONFIG ops root size outputs n_mints revokes sigs)
     (if ops
         (assign
-          op (f ops)
-          kind (f op)
-          nullifier (f (r op))
+          (kind nullifier . op_rest) (f ops)
           (if (= kind OP_ENROLL)
               (assign
-                (pk low_leaf low_idx low_path new_path) (r (r op))
-                (lv ln ld) low_leaf
-                root1 (if (all (= (strlen nullifier) 32)
-                               (= (strlen pk) 48)
-                               (> size low_idx)
-                               (>s nullifier lv)
-                               (any (not ln) (>s ln nullifier))
-                               (= (path_root (leaf_node low_leaf) low_idx low_path) root))
-                          (path_root (leaf_node (list lv nullifier ld)) low_idx low_path)
-                          (x "registry: invalid enroll"))
+                (pk low_leaf low_idx low_path new_path) op_rest
+                (root1 . ln) (verify_low_leaf low_leaf nullifier pk size low_idx low_path root)
                 (if (= (path_root EMPTY_NODE size new_path) root1)
                     (process CONFIG (r ops)
                       (path_root (leaf_node (list nullifier ln (list 1 pk ()))) size new_path)
                       (+ size 1)
                       (c (list (member_lockup_ph CONFIG pk H_NIL) 1 ()) outputs)
+                      (+ n_mints 1)
                       revokes
                       (attest CONFIG nullifier pk () sigs))
-                    (x "registry: invalid enroll")))
+                    (bad_enroll)))
               (if (= kind OP_REVOKE)
                   (assign
-                    (next pk votes_hash epoch idx path) (r (r op))
-                    (if (all (= (strlen votes_hash) 32)
+                    (next pk votes_hash epoch idx path) op_rest
+                    (if (all (b32 votes_hash)
                              (> size idx)
                              (= (path_root (leaf_node (list nullifier next (list 1 pk epoch))) idx path) root))
                         (process CONFIG (r ops)
                           (path_root (leaf_node (list nullifier next (list () votes_hash epoch))) idx path)
                           size
                           outputs
+                          n_mints
                           (c (list REQ_SUPPLY (member_lockup_ph CONFIG pk votes_hash) -1) revokes)
                           sigs)
                         (x "registry: invalid revoke")))
                   (if (= kind OP_REENROLL)
                       (assign
-                        (new_pk next votes_hash epoch idx path) (r (r op))
+                        (new_pk next votes_hash epoch idx path) op_rest
                         new_epoch (+ epoch 1)
                         (if (all (= (strlen new_pk) 48)
                                  (> size idx)
@@ -170,36 +129,39 @@
                               (path_root (leaf_node (list nullifier next (list 1 new_pk new_epoch))) idx path)
                               size
                               (c (list (member_lockup_ph CONFIG new_pk votes_hash) 1 ()) outputs)
+                              (+ n_mints 1)
                               revokes
                               (attest CONFIG nullifier new_pk new_epoch sigs))
                             (x "registry: invalid reenroll")))
                       (x "registry: unknown op")))))
-        (list root size outputs revokes sigs))
+        (c (c root (c size outputs)) (c n_mints (c revokes sigs))))
   )
 
   (assign
     (TREASURY_ID REGISTRAR_ID ISSUER_PK LOCKUP_MOD_HASH MINT_EVE_MOD_HASH MAX_LOCK_BLOCKS) CONFIG
-    (if (all (= (strlen TREASURY_ID) 32)
-             (= (strlen REGISTRAR_ID) 32)
+    (if (all (b32 TREASURY_ID)
+             (b32 REGISTRAR_ID)
              (any (not ISSUER_PK) (= (strlen ISSUER_PK) 48))
-             (= (strlen LOCKUP_MOD_HASH) 32)
-             (= (strlen MINT_EVE_MOD_HASH) 32)
-             (= (strlen ROOT) 32)
-             (= (+ 0 SIZE) SIZE)
+             (b32 LOCKUP_MOD_HASH)
+             (b32 MINT_EVE_MOD_HASH)
+             (b32 ROOT)
+             (canon_int SIZE)
              (> SIZE 0))
         (assign
-          (new_root new_size outputs revokes sigs) (process CONFIG ops ROOT SIZE () () ())
+          #(new_root new_size outputs n_mints revokes sigs)
+            (process CONFIG ops ROOT SIZE () 0 () ())
           requests (if outputs
-                       (c (list REQ_SUPPLY (mint_eve_puzzle_hash MINT_EVE_MOD_HASH outputs) (list_len outputs)) revokes)
+                       (c (list REQ_SUPPLY (mint_eve_puzzle_hash MINT_EVE_MOD_HASH outputs) n_mints) revokes)
                        revokes)
           (if ops
-              (c (list ASSERT_MY_AMOUNT 1)
-                (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE (sha256 "chia-dao-v1-registry" (sha256tree (semantic ops)))
-                         (singleton_puzzle_hash REGISTRAR_ID registrar_inner_ph))
-                  (c (list SEND_MESSAGE MSG_PUZZLE_TO_PUZZLE (module_message requests)
-                           (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
-                    (c (list CREATE_COIN (self_inner_ph MOD_HASH CONFIG new_root new_size) 1 (list TREASURY_ID))
-                       sigs))))
+              (c (c ASSERT_MY_AMOUNT (q . (1)))
+                 (c (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE
+                          (sha256 "chia-dao-v1-registry" (sha256tree (semantic ops)))
+                          (singleton_puzzle_hash REGISTRAR_ID registrar_inner_ph))
+                    (c (list SEND_MESSAGE MSG_PUZZLE_TO_PUZZLE (module_message requests)
+                             (singleton_puzzle_hash TREASURY_ID treasury_inner_ph))
+                       (c (list CREATE_COIN (self_inner_ph MOD_HASH CONFIG new_root new_size) 1 (list TREASURY_ID))
+                          sigs))))
               (x "registry: empty batch")))
         (x "registry: misconfigured"))
   )

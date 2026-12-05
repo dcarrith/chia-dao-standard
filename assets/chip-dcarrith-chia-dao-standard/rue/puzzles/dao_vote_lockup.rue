@@ -34,7 +34,7 @@ fn exit_lockup(
 ) -> List<CatInnerCondition> {
     let delegated_conds = delegated_puzzle(...delegated_solution);
     [
-        AssertHeightAbsolute { height: 0 + max_end(active_votes, 0) },
+        AssertHeightAbsolute { height: 0 + max_end(active_votes) },
         AggSigMe {
             public_key: owner_pubkey,
             message: sha256("chia-dao-v1-exit" + tree_hash(delegated_puzzle)),

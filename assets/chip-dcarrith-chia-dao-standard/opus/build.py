@@ -6,14 +6,12 @@ Usage (from puzzles/opus, using the local .venv):
     python build.py --runs 16    compile each puzzle 16 times (use this in CI / before release)
     python build.py --verify     also fail if any hash differs from the committed mod_hashes.json
 
-Reproducibility. The cl-23+ optimizer in clvm_tools_rs (checked: 0.1.48 and 0.4.0) can pick
-between overlapping repeated subexpressions nondeterministically, so the same source can
-compile to different, semantically equivalent programs with DIFFERENT mod hashes. The sources
-avoid that pattern (helpers destructure their parameters instead of repeating accessor chains
-like (f (r (r X)))), and this script compiles every puzzle several times and refuses to write
-hashes if any two compiles differ.
+Reproducibility. Chialisp 26 (`*standard-cl-26*` in `chialisp` >= 0.7.0) enforces deterministic
+source-path ordering in the CSE optimizer (`cse_dominance`), eliminating the gensym-hash
+nondeterminism seen in older cl-23/cl-24 `clvm_tools_rs` builds. This script still compiles
+every puzzle multiple times and refuses to write hashes if any two compiles differ.
 
-Requires: clvm_tools_rs 0.1.48, chia_rs  (pip install clvm_tools_rs==0.1.48 chia_rs chia-puzzles-py)
+Requires: chialisp >= 0.7.0, chia_rs  (pip install chialisp==0.7.0 chia_rs chia-puzzles-py)
 """
 from __future__ import annotations
 
@@ -22,7 +20,7 @@ import json
 import pathlib
 import sys
 
-import clvm_tools_rs
+import chialisp
 from chia_rs import Program
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -40,13 +38,14 @@ PUZZLES = [
     "dao_allowance",
     "dao_registry",
     "dao_escrow",
+    "dao_shrincs_member",
 ]
 
 
 def compile_once(name: str) -> str:
     src = HERE / f"{name}.clsp"
     out = HERE / f"{name}.clsp.hex"
-    clvm_tools_rs.compile_clvm(str(src), str(out), [str(INCLUDE)])
+    chialisp.compile_clvm(str(src), str(out), [str(INCLUDE)])
     out.chmod(0o644)
     return out.read_text().strip()
 

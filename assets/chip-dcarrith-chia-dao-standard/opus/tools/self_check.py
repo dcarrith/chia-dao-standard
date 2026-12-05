@@ -28,7 +28,7 @@ from pathlib import Path
 PUZZLES = [
     "dao_treasury", "dao_proposal", "dao_vote_lockup", "dao_council", "p2_dao_vault",
     "dao_vault_payout", "dao_gov_tail", "dao_mint_eve", "dao_member_lockup", "dao_allowance",
-    "dao_registry", "dao_escrow",
+    "dao_registry", "dao_escrow", "dao_shrincs_member",
 ]
 
 OPUS_DIR = Path(__file__).resolve().parent.parent
@@ -52,10 +52,10 @@ def main() -> int:
     v = sys.version_info
     all_ok &= check("Python >= 3.10", v >= (3, 10), f"{v.major}.{v.minor}.{v.micro}")
 
-    for pkg in ("chia_rs", "clvm", "clvm_tools_rs", "chia_puzzles_py", "cryptography"):
+    for pkg in ("chia_rs", "clvm", "chialisp", "chia_puzzles_py", "cryptography"):
         try:
             mod = __import__(pkg)
-            ver = getattr(mod, "__version__", "installed")
+            ver = mod.get_version() if hasattr(mod, "get_version") else getattr(mod, "__version__", "installed")
             all_ok &= check(f"import {pkg}", True, str(ver))
         except ImportError as exc:
             all_ok &= check(f"import {pkg}", False, str(exc))
@@ -98,9 +98,9 @@ def main() -> int:
             if f"0x{actual}" != const_opus.get(name):
                 opus_mismatches.append(f"{name}: mod_hashes.json != constants.json")
         all_ok &= check(
-            "Opus Chialisp 12/12 .clsp.hex == mod_hashes.json == constants.json",
+            "Opus Chialisp 13/13 .clsp.hex == mod_hashes.json == constants.json",
             not opus_mismatches,
-            "; ".join(opus_mismatches) if opus_mismatches else "12/12 verified",
+            "; ".join(opus_mismatches) if opus_mismatches else "13/13 verified",
         )
 
         # Verify Rue committed dist/*.clsp.hex == mod_hashes.json == constants.json
@@ -118,9 +118,9 @@ def main() -> int:
             if f"0x{actual}" != const_rue.get(name):
                 rue_mismatches.append(f"{name}: rue/mod_hashes.json != constants.json")
         all_ok &= check(
-            "Rue 12/12 dist/*.clsp.hex == mod_hashes.json == constants.json",
+            "Rue 13/13 dist/*.clsp.hex == mod_hashes.json == constants.json",
             not rue_mismatches,
-            "; ".join(rue_mismatches) if rue_mismatches else "12/12 verified",
+            "; ".join(rue_mismatches) if rue_mismatches else "13/13 verified",
         )
 
         # Verify canonical Chia layer hashes against chia_puzzles_py

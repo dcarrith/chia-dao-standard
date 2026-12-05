@@ -7,11 +7,12 @@
 //   * REGISTRAR - authorizes member enrollment/revocation batches (`dao_registry`).
 //
 // Members follow the CHIP-0043 (MIPS) member-puzzle convention:
-//   * bls_member, secp256r1_member, passkey_member, secp256k1_member, singleton_member.
+//   * bls_member, secp256r1_member, passkey_member, secp256k1_member,
+//     singleton_member, and post-quantum `dao_shrincs_member`.
 // Membership is committed as a Merkle root (`leaf = sha256(1, tree_hash(member_puzzle))`,
 // `branch = sha256(2, left, right)`), keeping non-signing members private.
 //
-// Migrated from puzzles/opus/dao_council.clsp.
+// Migrated from puzzles/opus/dao_council.clsp (optimized for Rue 0.13.1).
 // Curried:  M  MEMBERS_ROOT
 // Solution: (delegated_puzzle delegated_solution member_proof)
 // ===========================================================================
@@ -25,16 +26,16 @@ export struct RevealedLeaf {
 export struct WalkResult {
     root_hash: Bytes32,
     signer_count: Int,
-    member_conditions: List<Condition>,
+    ...member_conditions: List<Condition>,
 }
 
-fn walk(dph: Bytes32, node: Any) -> WalkResult {
+fn walk(dph: Bytes32, node: Any, acc_conds: List<Condition>) -> WalkResult {
     if node is Bytes {
         if node.length == 32 {
             return WalkResult {
                 root_hash: unchecked_cast::<Bytes32>(node),
                 signer_count: 0,
-                member_conditions: nil,
+                member_conditions: acc_conds,
             };
         }
         raise "council: bad pruned node";
@@ -49,17 +50,17 @@ fn walk(dph: Bytes32, node: Any) -> WalkResult {
         return WalkResult {
             root_hash: leaf_hash,
             signer_count: 1,
-            member_conditions: conds,
+            member_conditions: [...conds, ...acc_conds],
         };
     }
 
-    // Branch: (left . right)
-    let left_res = walk(dph, pair.first);
-    let right_res = walk(dph, pair.rest);
+    // Branch: (left . right) — thread conditions right-to-left without list-merge allocation
+    let right_res = walk(dph, pair.rest, acc_conds);
+    let left_res = walk(dph, pair.first, right_res.member_conditions);
     WalkResult {
         root_hash: tree_hash_pair(left_res.root_hash, right_res.root_hash),
         signer_count: left_res.signer_count + right_res.signer_count,
-        member_conditions: merge_list(left_res.member_conditions, right_res.member_conditions),
+        member_conditions: left_res.member_conditions,
     }
 }
 
@@ -71,14 +72,12 @@ export fn main(
     member_proof: Any,
 ) -> List<Condition> {
     let dph = tree_hash(delegated_puzzle);
-    let res = walk(dph, member_proof);
+    let res = walk(dph, member_proof, delegated_puzzle(...delegated_solution));
 
-    let valid = (res.root_hash == members_root) && (m > 0) && !(m > res.signer_count);
-    if !valid {
-        raise "council: threshold not met";
-    }
+    assert (res.root_hash == members_root) & (m > 0) & !(m > res.signer_count),
+        "council: threshold not met";
 
-    merge_list(res.member_conditions, delegated_puzzle(...delegated_solution))
+    res.member_conditions
 }
 
 test fn test_council_1_of_1() {

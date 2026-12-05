@@ -10,7 +10,7 @@
 //   QUEUED ──expire (after TIMELOCK+WINDOW)────────────────────► melt, bond → proposer
 //   QUEUED ──reject (treasury proves relative quorum failed)───► melt, bond → vault
 //
-// Migrated from puzzles/opus/dao_proposal.clsp.
+// Migrated from puzzles/opus/dao_proposal.clsp (optimized for Rue 0.13.1).
 // Curried:
 //   PARAMS PROPOSAL_ID PROPOSER_PH EXEC_HASH VOTING_START VOTING_END STATE YES NO ABSTAIN
 // Solution:
@@ -49,11 +49,11 @@ export struct VoteRecord {
     choice: Int,
 }
 
+// Balanced 2-level tree `((yes . no) . (abstain . conds))` (3 pairs vs 4 in a flat struct).
 struct TallyResult {
-    yes: Int,
-    no: Int,
+    yes_no: (Int, Int),
     abstain: Int,
-    conds: List<Condition>,
+    ...conds: List<Condition>,
 }
 
 fn my_inner_ph(
@@ -97,6 +97,7 @@ fn lineage_conditions(
     no: Int,
     abstain: Int,
     lineage: Any,
+    rest_conds: List<Condition>,
 ) -> List<Condition> {
     let pair = unchecked_cast::<(Any, Any)>(lineage);
     if !(pair.rest is nil) {
@@ -116,6 +117,7 @@ fn lineage_conditions(
             step.p_abstain,
         );
         return [
+            AssertMyAmount { amount: params.proposal_bond },
             AssertMyParentId {
                 parent_id: coinid(
                     step.parent_parent_id,
@@ -123,34 +125,37 @@ fn lineage_conditions(
                     params.proposal_bond,
                 ),
             },
+            ...rest_conds,
         ];
     }
 
     // Eve form: parent is the launcher, state must be pristine
     let eve = unchecked_cast::<EveProposalLineage>(lineage);
-    let pristine = (state == 0) && (yes == 0) && (no == 0) && (abstain == 0);
-    let valid_eve = pristine
-        && ((proposal_id as Bytes).length == 32)
-        && ((proposer_ph as Bytes).length == 32)
-        && ((exec_hash as Bytes).length == 32)
-        && (params.proposal_bond > 0)
-        && ((params.proposal_bond & 1) != 0)
-        && is_canonical_int(voting_start)
-        && is_canonical_int(voting_end)
-        && is_canonical_int(eve.birth_height)
-        && (voting_end > voting_start)
-        && !(params.min_voting_blocks > (voting_end - voting_start))
-        && (params.pass_bps > 0)
-        && !(params.pass_bps > BPS_DENOMINATOR)
-        && !((eve.birth_height + params.min_review_blocks) > voting_start);
+    let valid_eve = (state == 0)
+        & (yes == 0)
+        & (no == 0)
+        & (abstain == 0)
+        & ((proposal_id as Bytes).length == 32)
+        & ((proposer_ph as Bytes).length == 32)
+        & ((exec_hash as Bytes).length == 32)
+        & (params.proposal_bond > 0)
+        & ((params.proposal_bond & 1) != 0)
+        & is_canonical_int(voting_start)
+        & is_canonical_int(voting_end)
+        & is_canonical_int(eve.birth_height)
+        & (voting_end > voting_start)
+        & !(params.min_voting_blocks > (voting_end - voting_start))
+        & (params.pass_bps > 0)
+        & !(params.pass_bps > BPS_DENOMINATOR)
+        & !((eve.birth_height + params.min_review_blocks) > voting_start);
 
-    if !valid_eve {
-        raise "proposal: invalid eve";
-    }
+    assert valid_eve, "proposal: invalid eve";
 
     [
+        AssertMyAmount { amount: params.proposal_bond },
         AssertMyParentId { parent_id: proposal_id },
         AssertMyBirthHeight { height: eve.birth_height },
+        ...rest_conds,
     ]
 }
 
@@ -168,7 +173,7 @@ fn tally(
     conds: List<Condition>,
 ) -> TallyResult {
     if records is nil {
-        return TallyResult { yes, no, abstain, conds };
+        return TallyResult { yes_no: (yes, no), abstain, conds };
     }
 
     let rec = records.first;
@@ -187,9 +192,8 @@ fn tally(
         rec.amount,
     );
 
-    if !((rec.amount > 0) && ((rec.choice == 0) | (rec.choice == 1) | (rec.choice == 2))) {
-        raise "proposal: bad choice";
-    }
+    assert (rec.amount > 0) & ((rec.choice == 0) | (rec.choice == 1) | (rec.choice == 2)),
+        "proposal: bad choice";
 
     let recv = ReceiveMessage {
         mode: MSG_VOTE_MODE,
@@ -208,24 +212,29 @@ fn tally(
         h_prop_id,
         h_end_tail,
         records.rest,
-        if rec.choice == 1 { yes + rec.amount } else { yes },
-        if rec.choice == 0 { no + rec.amount } else { no },
-        if rec.choice == 2 { abstain + rec.amount } else { abstain },
+        if rec.choice == 1 {
+            yes + rec.amount
+        } else {
+            yes
+        },
+        if rec.choice == 0 {
+            no + rec.amount
+        } else {
+            no
+        },
+        if rec.choice == 2 {
+            abstain + rec.amount
+        } else {
+            abstain
+        },
         [recv, ...conds],
     )
 }
 
 fn melt_and_pay(destination: Bytes32, bond: Int, hint: Bytes32) -> List<Condition> {
     [
-        CreateCoin {
-            puzzle_hash: destination,
-            amount: SINGLETON_MELT_AMOUNT,
-        },
-        CreateCoin {
-            puzzle_hash: destination,
-            amount: bond - 1,
-            memos: Memos { value: [hint] },
-        },
+        CreateCoin { puzzle_hash: destination, amount: SINGLETON_MELT_AMOUNT },
+        CreateCoin { puzzle_hash: destination, amount: bond - 1, memos: Memos { value: [hint] } },
     ]
 }
 
@@ -242,9 +251,7 @@ fn do_vote(
     abstain: Int,
     records: List<VoteRecord>,
 ) -> List<Condition> {
-    if records is nil {
-        raise "proposal: empty vote batch";
-    }
+    assert !(records is nil), "proposal: empty vote batch";
 
     let res = tally(
         params.lockup_mod_hash,
@@ -273,8 +280,8 @@ fn do_vote(
                 voting_start,
                 voting_end,
                 STATE_VOTING,
-                res.yes,
-                res.no,
+                res.yes_no.first,
+                res.yes_no.rest,
                 res.abstain,
             ),
             amount: params.proposal_bond,
@@ -300,11 +307,11 @@ fn do_finalize(
     let turnout = yes + no + abstain;
     let quorum_met = !(params.quorum > turnout);
     let passed = quorum_met
-        && (yes > 0)
-        && (params.pass_bps > 0)
-        && !(params.pass_bps > BPS_DENOMINATOR)
-        && !(((yes + no) * params.pass_bps) > (yes * BPS_DENOMINATOR))
-        && !(params.min_voting_blocks > (voting_end - voting_start));
+        & (yes > 0)
+        & (params.pass_bps > 0)
+        & !(params.pass_bps > BPS_DENOMINATOR)
+        & !(((yes + no) * params.pass_bps) > (yes * BPS_DENOMINATOR))
+        & !(params.min_voting_blocks > (voting_end - voting_start));
     let deadline = voting_end + params.max_lock_blocks;
 
     let body: List<Condition> = if passed {
@@ -336,7 +343,11 @@ fn do_finalize(
             ]
         }
     } else {
-        let dest = if quorum_met { proposer_ph } else { params.vault_ph };
+        let dest = if quorum_met {
+            proposer_ph
+        } else {
+            params.vault_ph
+        };
         melt_and_pay(dest, params.proposal_bond, params.treasury_id)
     };
 
@@ -363,11 +374,7 @@ fn do_execute(
     ]
 }
 
-fn do_veto(
-    params: DaoParams,
-    proposal_id: Bytes32,
-    guardian_inner_ph: Bytes32,
-) -> List<Condition> {
+fn do_veto(params: DaoParams, proposal_id: Bytes32, guardian_inner_ph: Bytes32) -> List<Condition> {
     if !(params.guardian_id is nil) && ((params.guardian_id as Bytes).length == 32) {
         return [
             ReceiveMessage {
@@ -407,28 +414,18 @@ fn do_reject(
 }
 
 fn one_hash(args: Any) -> Bytes32 {
-    if args is (Any, Any) {
-        let first = args.first;
-        if (args.rest is nil) && (first is Bytes) && (first.length == 32) {
-            return unchecked_cast::<Bytes32>(first);
-        }
-        raise "proposal: bad args";
-    }
-    raise "proposal: bad args";
+    assert args is (Bytes32, nil), "proposal: bad args";
+    args.first
 }
 
 fn parse_late(args: Any) -> Bool {
     if args is nil {
-        return false;
-    }
-    if args is (Any, Any) {
-        let first = args.first;
-        if (args.rest is nil) && (first is Bytes) && (unchecked_cast::<Int>(first) == 1) {
-            return true;
-        }
+        false
+    } else if (args is (Bytes, nil)) && (unchecked_cast::<Int>(args.first) == 1) {
+        true
+    } else {
         raise "proposal: bad args";
     }
-    raise "proposal: bad args";
 }
 
 export fn main(
@@ -447,20 +444,6 @@ export fn main(
     args: Any,
 ) -> List<Condition> {
     let params_hash = tree_hash(params);
-    let lin_conds = lineage_conditions(
-        params,
-        params_hash,
-        proposal_id,
-        proposer_ph,
-        exec_hash,
-        voting_start,
-        voting_end,
-        state,
-        yes,
-        no,
-        abstain,
-        lineage,
-    );
 
     let act_conds = if state == STATE_VOTING {
         if action == ACTION_VOTE {
@@ -500,9 +483,7 @@ export fn main(
         } else if action == ACTION_VETO {
             do_veto(params, proposal_id, one_hash(args))
         } else if action == ACTION_EXPIRE {
-            if !(args is nil) {
-                raise "proposal: bad args";
-            }
+            assert args is nil, "proposal: bad args";
             do_expire(params, proposer_ph)
         } else if action == ACTION_REJECT {
             do_reject(params, proposal_id, one_hash(args))
@@ -513,10 +494,21 @@ export fn main(
         raise "proposal: unknown state";
     };
 
-    [
-        AssertMyAmount { amount: params.proposal_bond },
-        ...merge_list(lin_conds, act_conds),
-    ]
+    lineage_conditions(
+        params,
+        params_hash,
+        proposal_id,
+        proposer_ph,
+        exec_hash,
+        voting_start,
+        voting_end,
+        state,
+        yes,
+        no,
+        abstain,
+        lineage,
+        act_conds,
+    )
 }
 
 test fn test_proposal_eve_finalize() {

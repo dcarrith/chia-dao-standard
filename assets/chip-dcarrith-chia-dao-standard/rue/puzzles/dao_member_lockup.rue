@@ -51,12 +51,10 @@ export fn main(
 
     if action == ACTION_REVOKE {
         let rev = unchecked_cast::<RevokeArgs>(args);
-        return [
-            RunTailCondition {
-                tail_reveal: rev.tail_reveal,
-                tail_solution: rev.tail_solution,
-            },
-        ];
+        return [RunTailCondition {
+            tail_reveal: rev.tail_reveal,
+            tail_solution: rev.tail_solution,
+        }];
     }
 
     raise "member_lockup: unknown action";

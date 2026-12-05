@@ -1,0 +1,25 @@
+; dao_shapes.clib
+; Standalone `*standard-cl-24*` reference shape definitions for the chia-dao-v1 wire layouts,
+; modeled on Bram Cohen's `clsp/referee/onchain/shapes.clinc` & `clsp/std/shapes.md`
+; in Chia-Network/chia-gaming.
+; Note: In `clvm_tools_rs 0.1.48` (`*standard-cl-24*`, prior to `*standard-cl-26*` `import`),
+; Stage-1 `defmac` recompiles the enclosing module's `defun` table per invocation (~65s across
+; 12 puzzles), so the 12 production `.clsp` modules apply these exact balanced `#(...)` and
+; improper-pair `(a . b)` shapes directly via native Chialisp reader/destructuring syntax.
+; Requires pack.clib and shapes.clib to be included first when used in custom modules.
+(
+  (defun-shape dao-params
+    (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS
+     VAULT_PH GUARDIAN_ID GUARDIAN_SUNSET QUORUM PASS_BPS MIN_REVIEW_BLOCKS
+     MIN_VOTING_BLOCKS TIMELOCK_SECONDS EXECUTION_WINDOW_SECONDS PROPOSAL_BOND))
+
+  (defun-shape dao-params-relay
+    (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS . REST_PARAMS))
+
+  (defun-shape dao-params-exec
+    (TREASURY_ID PROPOSAL_MOD_HASH LOCKUP_MOD_HASH GOV_TAIL_HASH MAX_LOCK_BLOCKS VAULT_PH . REST_PARAMS))
+
+  (defun-shape dao-payload (new_inner supply_ops . payload_conds))
+  (defun-shape payment-row (ph amount memos))
+  (defun-shape acc-pair (total . conds))
+)
