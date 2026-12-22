@@ -1,12 +1,12 @@
 {
-  "_comment": "Machine-readable constants for the Chia DAO Standard (CHIP-dcarrith-chia-dao-standard / chia-dao-v1) across both Chialisp 26 (*standard-cl-26*) and Rue v0.13.1 13-puzzle suites (including post-quantum dao_shrincs_member), modeled on Chia-Network/chia-for-agents constants.json.",
+  "_comment": "Machine-readable constants for the Chia DAO Standard (CHIP-dcarrith-chia-dao-standard / chia-dao-v1) and daether.to CDN (DAETHER-CDN-v1.0) across both Chialisp 26 (*standard-cl-26*) and Rue v0.13.1 15-puzzle suites (including post-quantum dao_shrincs_member and 0-mojo aether_mirror_slot / aether_registry_singleton), modeled on Chia-Network/chia-for-agents constants.json.",
   "standard": "CHIP-dcarrith-chia-dao-standard",
   "suite_version": "chia-dao-v1",
   "chia_blockchain_version": ">=2.7.4",
   "chialisp_compiler_version": "0.7.0 (*standard-cl-26*)",
   "rue_compiler_version": "0.13.1",
   "default_dao_compiler": "rue",
-  "last_updated": "2026-12-05",
+  "last_updated": "2026-12-21",
   "mojos_per_xch": 1000000000000,
   "cat_decimal_places": 3,
   "mojos_per_cat": 1000,
@@ -163,7 +163,9 @@
       "dao_allowance": "0x3287563352b08e120f8b0bfd97136968269c5ef97a1d51ede0a6ec12517abb40",
       "dao_registry": "0x802fe5eb21cee4bac7dc17a283ff5244519aea8168639aeabc6d3af080adc3f6",
       "dao_escrow": "0x92309316675eba3908f77a863b5daf16fca995589e503614bd281df1cd062d74",
-      "dao_shrincs_member": "0xd74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144"
+      "dao_shrincs_member": "0xd74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144",
+      "aether_mirror_slot": "0x47bf9b7d832954982ac947d1c2439d2280cebf71bbfd5123fd4beb73fe37c5d1",
+      "aether_registry_singleton": "0x5d868d6f7dade165afe1dd6ccb5ec06956af9d3dcef2685851abc81a1e1c730e"
     },
     "rue": {
       "dao_treasury": "0x067860e9b27b5670780dab4933a351df2cc5c6d53cf141aff19c9ad484d918dc",
@@ -178,8 +180,29 @@
       "dao_allowance": "0x6dd0fb9f29228d950accfda32740be5bc0540bbe1817bd6cb6966000d05e9bd6",
       "dao_registry": "0xf49d1e206948c7cb6c9f5460648e0a3299efac995410b74e24b599738fe23131",
       "dao_escrow": "0x3fd2d32bc7d9dc6a17729ada301a1be62d0bcdd121661b698ae9776181e84c30",
-      "dao_shrincs_member": "0x13bc482898ecc791b35701490d341add1a90dc64d6e208c82cd7e16d319e7787"
+      "dao_shrincs_member": "0x13bc482898ecc791b35701490d341add1a90dc64d6e208c82cd7e16d319e7787",
+      "aether_mirror_slot": "0xb1cca7d0a42e07a6df2c4defaf0d3c7d08d9da63f94863a05562d0003ff1917e",
+      "aether_registry_singleton": "0x689f88f0d2fd684931865713028fa2556ba08ff237c1140becc62447d4632fe0"
     }
+  },
+  "daether_network_constants": {
+    "protocol": "DAETHER-CDN-v1.0",
+    "network_name": "daether.to network",
+    "ticker": "AETH",
+    "aeth_cat2_asset_id": "0x5d4f86f5f23d38eab0125f166ffd19a843053376586d9575aa567ca59fc189a4",
+    "treasury_launcher_id": "0x5029581bed88d679e2679f8b025a088034c338a1aa0629d69317de92ae7d6d1b",
+    "vault_inner_puzzle_hash": "0xccd4d7f276b9fe2d284b768ad21bf3bcbfdb98bc859c980bf351d65324ec598e",
+    "vault_aeth_cat2_outer_puzzle_hash": "0xa3dd698c0d8491aeeedf0fd67f97cf7958a9e83dbb3a3f8f635d7f3e7916e9a8",
+    "registry_launcher_id": "0x658f6383655c5a64cc1b1456acdbedd257059ec72a43cc1d772efc2b8675c3ce",
+    "arbiter_launcher_id": "0x8a192f53ebe65b758773164c0cc32235ba7b7e988ab04adc9c6b40675d253641",
+    "action_merkle_root": "0xf921f613aa9dc7c9be468533cfa195515104f4af4e457eaa5869776bfdddf3d1",
+    "min_bond_aeth_mojos": 250000,
+    "min_lease_seconds": 604800,
+    "genesis_supply_aeth_mojos": 100000000000,
+    "urn_prefix": "urn:aether:chia:",
+    "capsule_magic": "AETH\\x01",
+    "chunk_magic": "AET2",
+    "chunk_bucket_alignment_bytes": 4096
   },
   "condition_opcodes": {
     "REMARK": "0x01",

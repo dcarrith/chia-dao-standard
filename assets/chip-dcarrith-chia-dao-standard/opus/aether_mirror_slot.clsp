@@ -1,0 +1,64 @@
+; aether_mirror_slot.clsp
+; ===========================================================================
+; 0-mojo ordered doubly-linked expiring Mirror Slot coin for the daether.to
+; decentralized CDN (DAETHER-CDN-v1.0), Opus Chialisp 26 (*standard-cl-26*) parity
+; companion to `rue/puzzles/aether_mirror_slot.rue`.
+;
+; Curried:
+;   MOD_HASH        - tree hash of this uncurried module
+;   REGISTRY_ID     - launcher coin ID of `aether_registry_singleton`
+;   STORE_ID        - 32-byte Chia DataLayer store launcher ID
+;   SLOT_DATA_HASH  - 32-byte CLVM tree hash of `SlotData`
+; Solution: (registry_inner_ph new_slot_data_hash new_slot_data_reveal refund_ph)
+; ===========================================================================
+(mod (MOD_HASH REGISTRY_ID STORE_ID SLOT_DATA_HASH
+      registry_inner_ph new_slot_data_hash new_slot_data_reveal refund_ph)
+
+  (include *standard-cl-26*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  (defun bad_slot () (x "slot: invalid spend"))
+
+  (defun mirror_slot_ph (MOD_HASH REGISTRY_ID STORE_ID data_hash)
+    (curry_hashes MOD_HASH
+      (sha256 1 MOD_HASH)
+      (sha256 1 REGISTRY_ID)
+      (sha256 1 STORE_ID)
+      (sha256 1 data_hash))
+  )
+
+  (defun-inline mirror_slot_hint (store_id)
+    (sha256 "aether:slot:v1" store_id)
+  )
+
+  (defun-inline slot_consume_msg (store_id old_hash next_target_hash)
+    (sha256 "aether-slot-v1-consume" store_id old_hash next_target_hash)
+  )
+
+  (if (all (b32 MOD_HASH) (b32 REGISTRY_ID) (b32 STORE_ID) (b32 SLOT_DATA_HASH) (b32 registry_inner_ph))
+      (if new_slot_data_hash
+          (if (all (b32 new_slot_data_hash) (= (sha256tree new_slot_data_reveal) new_slot_data_hash))
+              (list
+                (list ASSERT_MY_PUZZLEHASH (mirror_slot_ph MOD_HASH REGISTRY_ID STORE_ID SLOT_DATA_HASH))
+                (list ASSERT_MY_AMOUNT 0)
+                (list RECEIVE_MESSAGE MSG_PUZZLE_TO_COIN
+                      (slot_consume_msg STORE_ID SLOT_DATA_HASH new_slot_data_hash)
+                      (singleton_puzzle_hash REGISTRY_ID registry_inner_ph))
+                (list CREATE_COIN
+                      (mirror_slot_ph MOD_HASH REGISTRY_ID STORE_ID new_slot_data_hash)
+                      0
+                      (list (mirror_slot_hint STORE_ID)))
+                (c REMARK new_slot_data_reveal))
+              (bad_slot))
+          (if (b32 refund_ph)
+              (list
+                (list ASSERT_MY_PUZZLEHASH (mirror_slot_ph MOD_HASH REGISTRY_ID STORE_ID SLOT_DATA_HASH))
+                (list ASSERT_MY_AMOUNT 0)
+                (list RECEIVE_MESSAGE MSG_PUZZLE_TO_COIN
+                      (slot_consume_msg STORE_ID SLOT_DATA_HASH refund_ph)
+                      (singleton_puzzle_hash REGISTRY_ID registry_inner_ph))
+                (c REMARK refund_ph))
+              (bad_slot)))
+      (bad_slot))
+)

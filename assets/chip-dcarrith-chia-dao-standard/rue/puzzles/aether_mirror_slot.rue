@@ -1,0 +1,153 @@
+// aether_mirror_slot.rue
+// ===========================================================================
+// 0-mojo ordered doubly-linked expiring Mirror Slot coin for the daether.to
+// decentralized CDN (DAETHER-CDN-v1.0), modeled on XCHandles 0-mojo Slot coins.
+//
+// Using 0-mojo coins allows `aether_registry_singleton` (wrapped in Chia's
+// `singleton_top_layer_v1_1`) to mint slots directly as even-amount outputs
+// without conflicting with the singleton's odd-output rule or creating XCH dust.
+//
+// Curried:  MOD_HASH  REGISTRY_ID  STORE_ID  SLOT_DATA_HASH
+// Solution: (registry_inner_ph new_slot_data_hash new_slot_data_reveal refund_ph)
+// ===========================================================================
+
+import dao_lib::*;
+
+export struct SlotData {
+    counter: Int,
+    slot_key_hash: Bytes32,
+    left_key_hash: Bytes32 | nil,
+    right_key_hash: Bytes32 | nil,
+    expiration_sec: Int,
+    operator_ph: Bytes32,
+    bond_aeth_mojos: Int,
+    endpoint_hash: Bytes32,
+}
+
+export struct MirrorSlotSolution {
+    registry_inner_ph: Bytes32,
+    new_slot_data_hash: Bytes32 | nil,
+    new_slot_data_reveal: Any,
+    refund_ph: Bytes32,
+}
+
+export fn mirror_slot_puzzle_hash(
+    slot_mod_hash: Bytes32,
+    registry_id: Bytes32,
+    store_id: Bytes32,
+    slot_data_hash: Bytes32,
+) -> Bytes32 {
+    curry_tree_hash(
+        slot_mod_hash,
+        [
+            tree_hash_atom(slot_mod_hash),
+            tree_hash_atom(registry_id),
+            tree_hash_atom(store_id),
+            tree_hash_atom(slot_data_hash),
+        ],
+    )
+}
+
+export inline fn mirror_slot_hint(store_id: Bytes32) -> Bytes32 {
+    sha256("aether:slot:v1" + store_id)
+}
+
+export inline fn slot_consume_message(
+    store_id: Bytes32,
+    old_data_hash: Bytes32,
+    next_target_hash: Bytes32,
+) -> Bytes32 {
+    sha256("aether-slot-v1-consume" + store_id + old_data_hash + next_target_hash)
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    registry_id: Bytes32,
+    store_id: Bytes32,
+    slot_data_hash: Bytes32,
+    ...sol: MirrorSlotSolution,
+) -> List<Condition> {
+    assert (mod_hash as Bytes).length == 32, "slot: bad mod_hash";
+    assert (registry_id as Bytes).length == 32, "slot: bad registry_id";
+    assert (store_id as Bytes).length == 32, "slot: bad store_id";
+    assert (slot_data_hash as Bytes).length == 32, "slot: bad slot_data_hash";
+    assert (sol.registry_inner_ph as Bytes).length == 32, "slot: bad registry_inner_ph";
+
+    let reg_full_ph = singleton_puzzle_hash(registry_id, sol.registry_inner_ph);
+    let my_expected_ph = mirror_slot_puzzle_hash(mod_hash, registry_id, store_id, slot_data_hash);
+
+    if !(sol.new_slot_data_hash is nil) {
+        let next_hash = sol.new_slot_data_hash;
+        assert (next_hash as Bytes).length == 32, "slot: bad new_slot_data_hash";
+        assert tree_hash(sol.new_slot_data_reveal) == next_hash, "slot: reveal hash mismatch";
+        let next_ph = mirror_slot_puzzle_hash(mod_hash, registry_id, store_id, next_hash);
+        let hint = mirror_slot_hint(store_id);
+        [
+            AssertMyPuzzleHash { puzzle_hash: my_expected_ph },
+            AssertMyAmount { amount: 0 },
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: slot_consume_message(store_id, slot_data_hash, next_hash),
+                sender: [reg_full_ph],
+            },
+            CreateCoin {
+                puzzle_hash: next_ph,
+                amount: 0,
+                memos: Memos { value: [hint] },
+            },
+            Remark { rest: sol.new_slot_data_reveal },
+        ]
+    } else {
+        assert (sol.refund_ph as Bytes).length == 32, "slot: bad refund_ph";
+        [
+            AssertMyPuzzleHash { puzzle_hash: my_expected_ph },
+            AssertMyAmount { amount: 0 },
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: slot_consume_message(store_id, slot_data_hash, sol.refund_ph),
+                sender: [reg_full_ph],
+            },
+            Remark { rest: sol.refund_ph },
+        ]
+    }
+}
+
+test fn test_mirror_slot_update_and_reclaim() {
+    let mod_h = sha256("slot_mod");
+    let reg_id = sha256("reg_id");
+    let store_id = sha256("store_1");
+    let old_reveal = [1, sha256("k1")];
+    let old_h = tree_hash(old_reveal);
+    let new_reveal = [2, sha256("k1")];
+    let new_h = tree_hash(new_reveal);
+    let reg_inner = sha256("reg_inner");
+    let refund = sha256("refund");
+
+    let conds_upd = main(
+        mod_h,
+        reg_id,
+        store_id,
+        old_h,
+        ...MirrorSlotSolution {
+            registry_inner_ph: reg_inner,
+            new_slot_data_hash: new_h,
+            new_slot_data_reveal: new_reveal,
+            refund_ph: refund,
+        },
+    );
+    assert !(conds_upd is nil);
+
+    let conds_reclaim = main(
+        mod_h,
+        reg_id,
+        store_id,
+        new_h,
+        ...MirrorSlotSolution {
+            registry_inner_ph: reg_inner,
+            new_slot_data_hash: nil,
+            new_slot_data_reveal: nil,
+            refund_ph: refund,
+        },
+    );
+    assert !(conds_reclaim is nil);
+}

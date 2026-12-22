@@ -39,6 +39,8 @@ PUZZLES = [
     "dao_registry",
     "dao_escrow",
     "dao_shrincs_member",
+    "aether_mirror_slot",
+    "aether_registry_singleton",
 ]
 
 

@@ -1,0 +1,454 @@
+// aether_registry_singleton.rue
+// ===========================================================================
+// Adminless Action-Layer Singleton Controller for the daether.to decentralized
+// CDN (DAETHER-CDN-v1.0). Wire-compatible with `opus/aether_registry_singleton.clsp`.
+//
+// Curried:  MOD_HASH  CONFIG  ACTION_MERKLE_ROOT  ACTIVE_SLOTS  TOTAL_BONDED_AETH
+//   CONFIG = [REGISTRY_ID, TREASURY_ID, AETH_TAIL_HASH, SLOT_MOD_HASH, ARBITER_ID, MIN_BOND_MOJOS, MIN_LEASE_SECONDS]
+// ===========================================================================
+
+import dao_lib::*;
+import aether_mirror_slot::*;
+
+inline const ACT_REGISTER: Int = 1;
+inline const ACT_HEARTBEAT: Int = 2;
+inline const ACT_EXPIRE: Int = 3;
+inline const ACT_SLASH: Int = 4;
+
+export struct AetherRegistryConfig {
+    registry_id: Bytes32,
+    treasury_id: Bytes32,
+    aeth_tail_hash: Bytes32,
+    slot_mod_hash: Bytes32,
+    arbiter_id: Bytes32,
+    min_bond_mojos: Int,
+    min_lease_seconds: Int,
+}
+
+export struct MerkleStep {
+    is_right: Bool,
+    sibling: Bytes32,
+}
+
+export struct NeighborWitness {
+    coin_id: Bytes32,
+    store_id: Bytes32,
+    data: SlotData,
+}
+
+export struct RegisterArgs {
+    left: NeighborWitness,
+    right: NeighborWitness | nil,
+    new_store_id: Bytes32,
+    new_data: SlotData,
+    operator_pk: PublicKey,
+    now_sec: Int,
+}
+
+export struct HeartbeatArgs {
+    target: NeighborWitness,
+    new_expiration_sec: Int,
+    new_endpoint_hash: Bytes32,
+    por_accumulator_hash: Bytes32,
+    operator_pk: PublicKey,
+}
+
+export struct EvictArgs {
+    left: NeighborWitness,
+    target: NeighborWitness,
+    right: NeighborWitness | nil,
+    arbiter_inner_ph: Bytes32 | nil,
+    healer_ph: Bytes32 | nil,
+    fraud_proof_root: Bytes32 | nil,
+}
+
+export struct RegistrySolution {
+    my_amount: Int,
+    action_id: Int,
+    action_proof: List<MerkleStep>,
+    action_args: Any,
+}
+
+fn registry_inner_ph(
+    mod_hash: Bytes32,
+    config_hash: Bytes32,
+    action_root: Bytes32,
+    active_slots: Int,
+    total_bonded: Int,
+) -> Bytes32 {
+    curry_tree_hash(
+        mod_hash,
+        [
+            tree_hash_atom(mod_hash),
+            config_hash,
+            tree_hash_atom(action_root),
+            tree_hash_atom(active_slots as Bytes),
+            tree_hash_atom(total_bonded as Bytes),
+        ],
+    )
+}
+
+fn verify_action_merkle(action_id: Int, proof: List<MerkleStep>) -> Bytes32 {
+    let leaf = sha256(0x01 + sha256("aether-action-v1" + (action_id as Bytes)));
+    fold_action_proof(leaf, proof)
+}
+
+fn fold_action_proof(cur: Bytes32, proof: List<MerkleStep>) -> Bytes32 {
+    if proof is nil {
+        cur
+    } else {
+        let step = proof.first;
+        assert (step.sibling as Bytes).length == 32, "aether_reg: bad merkle sibling";
+        let next = if step.is_right {
+            sha256(0x02 + step.sibling + cur)
+        } else {
+            sha256(0x02 + cur + step.sibling)
+        };
+        fold_action_proof(next, proof.rest)
+    }
+}
+
+fn rebuild_slot_data(
+    counter: Int,
+    slot_key_hash: Bytes32,
+    left_key_hash: Bytes32 | nil,
+    right_key_hash: Bytes32 | nil,
+    expiration_sec: Int,
+    operator_ph: Bytes32,
+    bond_aeth_mojos: Int,
+    endpoint_hash: Bytes32,
+) -> SlotData {
+    SlotData {
+        counter,
+        slot_key_hash,
+        left_key_hash,
+        right_key_hash,
+        expiration_sec,
+        operator_ph,
+        bond_aeth_mojos,
+        endpoint_hash,
+    }
+}
+
+fn send_slot_update(
+    witness: NeighborWitness,
+    updated: SlotData,
+    rest: List<Condition>,
+) -> List<Condition> {
+    let old_h = tree_hash(witness.data);
+    let new_h = tree_hash(updated);
+    [
+        SendMessage {
+            mode: MSG_PUZZLE_TO_COIN,
+            message: slot_consume_message(witness.store_id, old_h, new_h),
+            receiver: [witness.coin_id],
+        },
+        ...rest,
+    ]
+}
+
+export fn main(
+    mod_hash: Bytes32,
+    config: AetherRegistryConfig,
+    action_merkle_root: Bytes32,
+    active_slots: Int,
+    total_bonded_aeth: Int,
+    ...sol: RegistrySolution,
+) -> List<Condition> {
+    assert is_canonical_int(sol.my_amount) && (sol.my_amount % 2 == 1), "aether_reg: odd amount required";
+    assert is_canonical_int(sol.action_id), "aether_reg: non-canonical action_id";
+    assert verify_action_merkle(sol.action_id, sol.action_proof) == action_merkle_root,
+        "aether_reg: invalid action merkle proof";
+
+    let cfg_hash = tree_hash(config);
+
+    if sol.action_id == ACT_REGISTER {
+        let args = unchecked_cast::<RegisterArgs>(sol.action_args);
+        let new_key = args.new_data.slot_key_hash;
+        let left_key = args.left.data.slot_key_hash;
+        let old_left_right = args.left.data.right_key_hash;
+
+        assert (args.new_store_id as Bytes).length == 32, "aether_reg: bad store_id";
+        assert (new_key as Bytes).length == 32, "aether_reg: bad new_key";
+        assert (args.operator_pk as Bytes).length == 48, "aether_reg: bad operator_pk";
+        assert (new_key as Bytes) > (left_key as Bytes), "aether_reg: key not > left";
+        assert args.new_data.left_key_hash == left_key, "aether_reg: bad new.left";
+        assert args.new_data.right_key_hash == old_left_right, "aether_reg: bad new.right";
+        assert args.new_data.counter == 1, "aether_reg: initial counter must be 1";
+        assert args.new_data.bond_aeth_mojos >= config.min_bond_mojos, "aether_reg: bond < min";
+        assert args.new_data.expiration_sec >= args.now_sec + config.min_lease_seconds,
+            "aether_reg: lease < min";
+
+        let updated_left = rebuild_slot_data(
+            args.left.data.counter + 1,
+            left_key,
+            args.left.data.left_key_hash,
+            new_key,
+            args.left.data.expiration_sec,
+            args.left.data.operator_ph,
+            args.left.data.bond_aeth_mojos,
+            args.left.data.endpoint_hash,
+        );
+
+        let new_slot_h = tree_hash(args.new_data);
+        let new_slot_ph = mirror_slot_puzzle_hash(
+            config.slot_mod_hash,
+            config.registry_id,
+            args.new_store_id,
+            new_slot_h,
+        );
+        let next_reg_ph = registry_inner_ph(
+            mod_hash,
+            cfg_hash,
+            action_merkle_root,
+            active_slots + 1,
+            total_bonded_aeth + args.new_data.bond_aeth_mojos,
+        );
+
+        let base_conds: List<Condition> = [
+            AssertMyAmount { amount: sol.my_amount },
+            AssertSecondsAbsolute { seconds: args.now_sec },
+            AssertBeforeSecondsAbsolute { seconds: args.now_sec + 600 },
+            AggSigMe {
+                public_key: args.operator_pk,
+                message: sha256("aether-register-v1" + args.new_store_id + new_slot_h),
+            },
+            CreateCoin {
+                puzzle_hash: new_slot_ph,
+                amount: 0,
+                memos: Memos { value: [mirror_slot_hint(args.new_store_id)] },
+            },
+            CreateCoin {
+                puzzle_hash: next_reg_ph,
+                amount: sol.my_amount,
+                memos: nil,
+            },
+            Remark { rest: args.new_data },
+        ];
+
+        let with_right = if !(old_left_right is nil) {
+            assert !(args.right is nil), "aether_reg: missing right witness";
+            let rw = args.right;
+            let rk = rw.data.slot_key_hash;
+            assert rk == old_left_right, "aether_reg: right key mismatch";
+            assert rw.data.left_key_hash == left_key, "aether_reg: right.left mismatch";
+            assert (rk as Bytes) > (new_key as Bytes), "aether_reg: right not > new_key";
+            let updated_right = rebuild_slot_data(
+                rw.data.counter + 1,
+                rk,
+                new_key,
+                rw.data.right_key_hash,
+                rw.data.expiration_sec,
+                rw.data.operator_ph,
+                rw.data.bond_aeth_mojos,
+                rw.data.endpoint_hash,
+            );
+            send_slot_update(rw, updated_right, base_conds)
+        } else {
+            assert args.right is nil, "aether_reg: unexpected right witness";
+            base_conds
+        };
+
+        send_slot_update(args.left, updated_left, with_right)
+    } else if sol.action_id == ACT_HEARTBEAT {
+        let args = unchecked_cast::<HeartbeatArgs>(sol.action_args);
+        let td = args.target.data;
+        assert (args.operator_pk as Bytes).length == 48, "aether_reg: bad operator_pk";
+        assert (args.new_endpoint_hash as Bytes).length == 32, "aether_reg: bad endpoint_hash";
+        assert (args.por_accumulator_hash as Bytes).length == 32, "aether_reg: bad por_hash";
+        assert args.new_expiration_sec >= td.expiration_sec + config.min_lease_seconds,
+            "aether_reg: extension < min_lease";
+
+        let updated = rebuild_slot_data(
+            td.counter + 1,
+            td.slot_key_hash,
+            td.left_key_hash,
+            td.right_key_hash,
+            args.new_expiration_sec,
+            td.operator_ph,
+            td.bond_aeth_mojos,
+            args.new_endpoint_hash,
+        );
+        let next_reg_ph = registry_inner_ph(
+            mod_hash,
+            cfg_hash,
+            action_merkle_root,
+            active_slots,
+            total_bonded_aeth,
+        );
+
+        send_slot_update(
+            args.target,
+            updated,
+            [
+                AssertMyAmount { amount: sol.my_amount },
+                AggSigMe {
+                    public_key: args.operator_pk,
+                    message: sha256(
+                        "aether-heartbeat-v1"
+                            + td.slot_key_hash
+                            + (args.new_expiration_sec as Bytes)
+                            + args.new_endpoint_hash
+                            + args.por_accumulator_hash,
+                    ),
+                },
+                CreateCoin {
+                    puzzle_hash: next_reg_ph,
+                    amount: sol.my_amount,
+                    memos: nil,
+                },
+                Remark { rest: [args.por_accumulator_hash, args.new_endpoint_hash] },
+            ],
+        )
+    } else {
+        assert sol.action_id == ACT_EXPIRE || sol.action_id == ACT_SLASH,
+            "aether_reg: unknown action_id";
+        let args = unchecked_cast::<EvictArgs>(sol.action_args);
+        let ld = args.left.data;
+        let td = args.target.data;
+        let tk = td.slot_key_hash;
+        let lk = ld.slot_key_hash;
+        let tr = td.right_key_hash;
+
+        assert active_slots >= 1, "aether_reg: no active slots";
+        assert ld.right_key_hash == tk, "aether_reg: left.right != target";
+        assert td.left_key_hash == lk, "aether_reg: target.left != left";
+
+        let updated_left = rebuild_slot_data(
+            ld.counter + 1,
+            lk,
+            ld.left_key_hash,
+            tr,
+            ld.expiration_sec,
+            ld.operator_ph,
+            ld.bond_aeth_mojos,
+            ld.endpoint_hash,
+        );
+
+        let refund_dest = if sol.action_id == ACT_SLASH {
+            assert !(args.healer_ph is nil), "aether_reg: missing healer_ph";
+            let h_ph = args.healer_ph;
+            assert (h_ph as Bytes).length == 32, "aether_reg: bad healer_ph";
+            h_ph
+        } else {
+            td.operator_ph
+        };
+
+        let next_reg_ph = registry_inner_ph(
+            mod_hash,
+            cfg_hash,
+            action_merkle_root,
+            active_slots - 1,
+            total_bonded_aeth - td.bond_aeth_mojos,
+        );
+
+        let gate_cond: Condition = if sol.action_id == ACT_EXPIRE {
+            AssertSecondsAbsolute { seconds: td.expiration_sec }
+        } else {
+            assert !(args.arbiter_inner_ph is nil), "aether_reg: missing arbiter_inner_ph";
+            assert !(args.fraud_proof_root is nil), "aether_reg: missing fraud_proof_root";
+            let arb_inner = args.arbiter_inner_ph;
+            let fp_root = args.fraud_proof_root;
+            assert (arb_inner as Bytes).length == 32 && (fp_root as Bytes).length == 32,
+                "aether_reg: bad arbiter/proof";
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_PUZZLE,
+                message: sha256("aether-slash-v1" + tk + refund_dest + fp_root),
+                sender: [singleton_puzzle_hash(config.arbiter_id, arb_inner)],
+            }
+        };
+
+        let target_old_h = tree_hash(td);
+        let base_conds: List<Condition> = [
+            AssertMyAmount { amount: sol.my_amount },
+            gate_cond,
+            SendMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: slot_consume_message(args.target.store_id, target_old_h, refund_dest),
+                receiver: [args.target.coin_id],
+            },
+            CreateCoin {
+                puzzle_hash: next_reg_ph,
+                amount: sol.my_amount,
+                memos: nil,
+            },
+        ];
+
+        let with_right = if !(tr is nil) {
+            assert !(args.right is nil), "aether_reg: missing right witness";
+            let rw = args.right;
+            let rk = rw.data.slot_key_hash;
+            assert rk == tr, "aether_reg: right key mismatch";
+            assert rw.data.left_key_hash == tk, "aether_reg: right.left != target";
+            let updated_right = rebuild_slot_data(
+                rw.data.counter + 1,
+                rk,
+                lk,
+                rw.data.right_key_hash,
+                rw.data.expiration_sec,
+                rw.data.operator_ph,
+                rw.data.bond_aeth_mojos,
+                rw.data.endpoint_hash,
+            );
+            send_slot_update(rw, updated_right, base_conds)
+        } else {
+            assert args.right is nil, "aether_reg: unexpected right witness";
+            base_conds
+        };
+
+        send_slot_update(args.left, updated_left, with_right)
+    }
+}
+
+test fn test_aether_registry_heartbeat() {
+    let mod_h = sha256("aether_reg_mod");
+    let cfg = AetherRegistryConfig {
+        registry_id: sha256("registry"),
+        treasury_id: sha256("treasury"),
+        aeth_tail_hash: sha256("aeth_tail"),
+        slot_mod_hash: sha256("slot_mod"),
+        arbiter_id: sha256("arbiter"),
+        min_bond_mojos: 250000,
+        min_lease_seconds: 604800,
+    };
+    let hb_leaf = sha256(0x01 + sha256("aether-action-v1" + (2 as Bytes)));
+    let sib = sha256("sib");
+    let root = sha256(0x02 + hb_leaf + sib);
+    let sd = rebuild_slot_data(
+        1,
+        sha256("k1"),
+        sha256("k0"),
+        nil,
+        1000000,
+        sha256("op_ph"),
+        250000,
+        sha256("ep1"),
+    );
+    let pk = unchecked_cast::<PublicKey>(
+        0x97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb,
+    );
+    let conds = main(
+        mod_h,
+        cfg,
+        root,
+        1,
+        250000,
+        ...RegistrySolution {
+            my_amount: 1,
+            action_id: 2,
+            action_proof: [MerkleStep { is_right: false, sibling: sib }],
+            action_args: HeartbeatArgs {
+                target: NeighborWitness {
+                    coin_id: sha256("slot_coin"),
+                    store_id: sha256("store_1"),
+                    data: sd,
+                },
+                new_expiration_sec: 1700000,
+                new_endpoint_hash: sha256("ep2"),
+                por_accumulator_hash: sha256("por1"),
+                operator_pk: pk,
+            },
+        },
+    );
+    assert !(conds is nil);
+}

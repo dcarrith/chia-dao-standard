@@ -11,5 +11,7 @@
   "dao_allowance": "3287563352b08e120f8b0bfd97136968269c5ef97a1d51ede0a6ec12517abb40",
   "dao_registry": "802fe5eb21cee4bac7dc17a283ff5244519aea8168639aeabc6d3af080adc3f6",
   "dao_escrow": "92309316675eba3908f77a863b5daf16fca995589e503614bd281df1cd062d74",
-  "dao_shrincs_member": "d74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144"
+  "dao_shrincs_member": "d74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144",
+  "aether_mirror_slot": "47bf9b7d832954982ac947d1c2439d2280cebf71bbfd5123fd4beb73fe37c5d1",
+  "aether_registry_singleton": "5d868d6f7dade165afe1dd6ccb5ec06956af9d3dcef2685851abc81a1e1c730e"
 }

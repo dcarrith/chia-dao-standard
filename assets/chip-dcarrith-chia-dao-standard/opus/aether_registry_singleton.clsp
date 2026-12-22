@@ -1,0 +1,189 @@
+; aether_registry_singleton.clsp
+; ===========================================================================
+; Adminless Action-Layer Singleton Controller for the daether.to decentralized
+; CDN (DAETHER-CDN-v1.0), 100% solution-identical Opus Chialisp 26 companion
+; to `rue/puzzles/aether_registry_singleton.rue`.
+;
+; Curried:
+;   MOD_HASH           - tree hash of this uncurried module
+;   CONFIG             - (REGISTRY_ID TREASURY_ID AETH_TAIL_HASH SLOT_MOD_HASH ARBITER_ID MIN_BOND_MOJOS MIN_LEASE_SECONDS)
+;   ACTION_MERKLE_ROOT - 32-byte Merkle root of allowed actions (1=REGISTER, 2=HEARTBEAT, 3=EXPIRE, 4=SLASH)
+;   ACTIVE_SLOTS       - active registered mirror slots count
+;   TOTAL_BONDED_AETH  - aggregate bonded $AETH mojos
+; Solution: (my_amount action_id action_proof action_args)
+; ===========================================================================
+(mod (MOD_HASH CONFIG ACTION_MERKLE_ROOT ACTIVE_SLOTS TOTAL_BONDED_AETH
+      my_amount action_id action_proof action_args)
+
+  (include *standard-cl-26*)
+  (include condition_codes.clib)
+  (include dao_lib.clib)
+
+  (defconstant ACT_REGISTER 1)
+  (defconstant ACT_HEARTBEAT 2)
+  (defconstant ACT_EXPIRE 3)
+  (defconstant ACT_SLASH 4)
+
+  (defun bad_reg () (x "aether_reg: invalid spend"))
+
+  (defun registry_inner_ph (MOD_HASH cfg_hash action_root active_slots total_bonded)
+    (curry_hashes MOD_HASH
+      (sha256 1 MOD_HASH)
+      cfg_hash
+      (sha256 1 action_root)
+      (sha256 1 active_slots)
+      (sha256 1 total_bonded))
+  )
+
+  (defun mirror_slot_ph (slot_mod_hash registry_id store_id data_hash)
+    (curry_hashes slot_mod_hash
+      (sha256 1 slot_mod_hash)
+      (sha256 1 registry_id)
+      (sha256 1 store_id)
+      (sha256 1 data_hash))
+  )
+
+  (defun-inline mirror_slot_hint (store_id) (sha256 "aether:slot:v1" store_id))
+
+  (defun-inline slot_consume_msg (store_id old_hash next_target_hash)
+    (sha256 "aether-slot-v1-consume" store_id old_hash next_target_hash)
+  )
+
+  (defun fold_action_proof (cur proof)
+    (if proof
+        (assign (is_right sib) (f proof)
+          (if (b32 sib)
+              (fold_action_proof
+                (if is_right (sha256 2 sib cur) (sha256 2 cur sib))
+                (r proof))
+              (bad_reg)))
+        cur)
+  )
+
+  (defun verify_action_root (action_id proof)
+    (fold_action_proof (sha256 1 (sha256 "aether-action-v1" action_id)) proof)
+  )
+
+  (defun rebuild_slot (counter key left_k right_k exp op_ph bond ep_hash)
+    (list counter key left_k right_k exp op_ph bond ep_hash)
+  )
+
+  (defun send_slot_upd ((coin_id store_id data) updated rest)
+    (c (list SEND_MESSAGE MSG_PUZZLE_TO_COIN
+             (slot_consume_msg store_id (sha256tree data) (sha256tree updated))
+             coin_id)
+       rest)
+  )
+
+  (defun run_register (MOD_HASH (registry_id _treasury_id _aeth_tail slot_mod_hash _arb min_bond min_lease)
+                       cfg_hash action_root active_slots total_bonded my_amount
+                       (left right new_store_id (@ new_data (nc nk nl nr nexp _nop nbond _nep)) operator_pk now_sec))
+    (assign
+      (_lc _ls (@ ld (lc lk ll lr lexp lop lbond lep))) left
+      (if (all (b32 new_store_id)
+               (b32 nk)
+               (= (strlen operator_pk) 48)
+               (>s nk lk)
+               (= nl lk)
+               (= nr lr)
+               (= nc 1)
+               (not (> min_bond nbond))
+               (not (> (+ now_sec min_lease) nexp)))
+          (send_slot_upd left (rebuild_slot (+ lc 1) lk ll nk lexp lop lbond lep)
+            (if lr
+                (if right
+                    (assign (_rc _rs (@ rd (rc rk rl rr rexp rop rbond rep))) right
+                      (if (all (= rk lr) (= rl lk) (>s rk nk))
+                          (send_slot_upd right (rebuild_slot (+ rc 1) rk nk rr rexp rop rbond rep)
+                            (list
+                              (list ASSERT_MY_AMOUNT my_amount)
+                              (list ASSERT_SECONDS_ABSOLUTE now_sec)
+                              (list ASSERT_BEFORE_SECONDS_ABSOLUTE (+ now_sec 600))
+                              (list AGG_SIG_ME operator_pk (sha256 "aether-register-v1" new_store_id (sha256tree new_data)))
+                              (list CREATE_COIN (mirror_slot_ph slot_mod_hash registry_id new_store_id (sha256tree new_data))
+                                    0 (list (mirror_slot_hint new_store_id)))
+                              (list CREATE_COIN (registry_inner_ph MOD_HASH cfg_hash action_root (+ active_slots 1) (+ total_bonded nbond))
+                                    my_amount)
+                              (c REMARK new_data)))
+                          (bad_reg)))
+                    (bad_reg))
+                (if right
+                    (bad_reg)
+                    (list
+                      (list ASSERT_MY_AMOUNT my_amount)
+                      (list ASSERT_SECONDS_ABSOLUTE now_sec)
+                      (list ASSERT_BEFORE_SECONDS_ABSOLUTE (+ now_sec 600))
+                      (list AGG_SIG_ME operator_pk (sha256 "aether-register-v1" new_store_id (sha256tree new_data)))
+                      (list CREATE_COIN (mirror_slot_ph slot_mod_hash registry_id new_store_id (sha256tree new_data))
+                            0 (list (mirror_slot_hint new_store_id)))
+                      (list CREATE_COIN (registry_inner_ph MOD_HASH cfg_hash action_root (+ active_slots 1) (+ total_bonded nbond))
+                            my_amount)
+                      (c REMARK new_data)))))
+          (bad_reg)))
+  )
+
+  (defun run_heartbeat (MOD_HASH (_rid _tid _tail _smod _arb _mbond min_lease)
+                        cfg_hash action_root active_slots total_bonded my_amount
+                        ((@ target (_tc _ts (@ td (tc tk tl tr texp top tbond _tep))))
+                         new_exp new_ep por_hash operator_pk))
+    (if (all (= (strlen operator_pk) 48)
+             (b32 new_ep)
+             (b32 por_hash)
+             (not (> (+ texp min_lease) new_exp)))
+        (send_slot_upd target (rebuild_slot (+ tc 1) tk tl tr new_exp top tbond new_ep)
+          (list
+            (list ASSERT_MY_AMOUNT my_amount)
+            (list AGG_SIG_ME operator_pk (sha256 "aether-heartbeat-v1" tk new_exp new_ep por_hash))
+            (list CREATE_COIN (registry_inner_ph MOD_HASH cfg_hash action_root active_slots total_bonded) my_amount)
+            (list REMARK por_hash new_ep)))
+        (bad_reg))
+  )
+
+  (defun run_evict (MOD_HASH (_rid _tid _tail _smod arbiter_id _mbond _mlease)
+                    cfg_hash action_root active_slots total_bonded my_amount action_id
+                    (left (t_cid t_sid (@ td (_tc tk tl tr texp top tbond _tep)))
+                     right arb_inner_ph healer_ph fp_root))
+    (assign (_lc _ls (@ ld (lc lk ll lr lexp lop lbond lep))) left
+      (if (all (> active_slots 0) (= lr tk) (= tl lk)
+               (if (= action_id ACT_SLASH) (all (b32 healer_ph) (b32 arb_inner_ph) (b32 fp_root)) 1))
+          (assign
+            refund_dest (if (= action_id ACT_SLASH) healer_ph top)
+            gate_cond (if (= action_id ACT_EXPIRE)
+                          (list ASSERT_SECONDS_ABSOLUTE texp)
+                          (list RECEIVE_MESSAGE MSG_PUZZLE_TO_PUZZLE
+                                (sha256 "aether-slash-v1" tk refund_dest fp_root)
+                                (singleton_puzzle_hash arbiter_id arb_inner_ph)))
+            base_conds (list
+                         (list ASSERT_MY_AMOUNT my_amount)
+                         gate_cond
+                         (list SEND_MESSAGE MSG_PUZZLE_TO_COIN
+                               (slot_consume_msg t_sid (sha256tree td) refund_dest)
+                               t_cid)
+                         (list CREATE_COIN
+                               (registry_inner_ph MOD_HASH cfg_hash action_root (- active_slots 1) (- total_bonded tbond))
+                               my_amount))
+            (send_slot_upd left (rebuild_slot (+ lc 1) lk ll tr lexp lop lbond lep)
+              (if tr
+                  (if right
+                      (assign (_rc _rs (@ rd (rc rk rl rr rexp rop rbond rep))) right
+                        (if (all (= rk tr) (= rl tk))
+                            (send_slot_upd right (rebuild_slot (+ rc 1) rk lk rr rexp rop rbond rep) base_conds)
+                            (bad_reg)))
+                      (bad_reg))
+                  (if right (bad_reg) base_conds))))
+          (bad_reg)))
+  )
+
+  (if (all (canon_int my_amount)
+           (logand my_amount 1)
+           (canon_int action_id)
+           (= (verify_action_root action_id action_proof) ACTION_MERKLE_ROOT))
+      (if (= action_id ACT_REGISTER)
+          (run_register MOD_HASH CONFIG (sha256tree CONFIG) ACTION_MERKLE_ROOT ACTIVE_SLOTS TOTAL_BONDED_AETH my_amount action_args)
+          (if (= action_id ACT_HEARTBEAT)
+              (run_heartbeat MOD_HASH CONFIG (sha256tree CONFIG) ACTION_MERKLE_ROOT ACTIVE_SLOTS TOTAL_BONDED_AETH my_amount action_args)
+              (if (any (= action_id ACT_EXPIRE) (= action_id ACT_SLASH))
+                  (run_evict MOD_HASH CONFIG (sha256tree CONFIG) ACTION_MERKLE_ROOT ACTIVE_SLOTS TOTAL_BONDED_AETH my_amount action_id action_args)
+                  (bad_reg))))
+      (bad_reg))
+)

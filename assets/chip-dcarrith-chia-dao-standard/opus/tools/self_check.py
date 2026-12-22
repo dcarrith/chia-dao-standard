@@ -29,6 +29,7 @@ PUZZLES = [
     "dao_treasury", "dao_proposal", "dao_vote_lockup", "dao_council", "p2_dao_vault",
     "dao_vault_payout", "dao_gov_tail", "dao_mint_eve", "dao_member_lockup", "dao_allowance",
     "dao_registry", "dao_escrow", "dao_shrincs_member",
+    "aether_mirror_slot", "aether_registry_singleton",
 ]
 
 OPUS_DIR = Path(__file__).resolve().parent.parent
@@ -98,9 +99,9 @@ def main() -> int:
             if f"0x{actual}" != const_opus.get(name):
                 opus_mismatches.append(f"{name}: mod_hashes.json != constants.json")
         all_ok &= check(
-            "Opus Chialisp 13/13 .clsp.hex == mod_hashes.json == constants.json",
+            "Opus Chialisp 15/15 .clsp.hex == mod_hashes.json == constants.json",
             not opus_mismatches,
-            "; ".join(opus_mismatches) if opus_mismatches else "13/13 verified",
+            "; ".join(opus_mismatches) if opus_mismatches else "15/15 verified",
         )
 
         # Verify Rue committed dist/*.clsp.hex == mod_hashes.json == constants.json
@@ -118,9 +119,9 @@ def main() -> int:
             if f"0x{actual}" != const_rue.get(name):
                 rue_mismatches.append(f"{name}: rue/mod_hashes.json != constants.json")
         all_ok &= check(
-            "Rue 13/13 dist/*.clsp.hex == mod_hashes.json == constants.json",
+            "Rue 15/15 dist/*.clsp.hex == mod_hashes.json == constants.json",
             not rue_mismatches,
-            "; ".join(rue_mismatches) if rue_mismatches else "13/13 verified",
+            "; ".join(rue_mismatches) if rue_mismatches else "15/15 verified",
         )
 
         # Verify canonical Chia layer hashes against chia_puzzles_py
