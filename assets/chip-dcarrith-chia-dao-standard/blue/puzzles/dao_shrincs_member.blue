@@ -1,0 +1,34 @@
+// dao_shrincs_member.blue
+// ===========================================================================
+// CHIP-0043 (MIPS) post-quantum SHRINCS member puzzle (`chia-dao-v1` Module #13)
+// for `dao_council` (Council, Fiduciary Guardian, 1p1v Registrar, and Arbiter).
+// ===========================================================================
+
+import shrincs_lib::shrincs_verify;
+
+verify wots_plus_c_target_sum(nibble_sum: Int) {
+    assume nibble_sum == 240;
+    assert 480 - nibble_sum == 240;
+}
+
+#[puzzle]
+export fn dao_shrincs_member(
+    #[curried] public_key: PublicKey,
+    delegated_puzzle_hash: Bytes32,
+    my_id: Bytes32,
+    signature: Bytes,
+) -> List<Condition>
+  needs { Coin.AssertCoinId }
+  fails {
+    BadMemberInputs,
+    BadShrincsInputs,
+    BadStatefulSigLength,
+    BadWotsChecksum,
+    BadStatelessSigLength,
+    RootMismatch
+  } {
+    assert ((delegated_puzzle_hash as Bytes).length == 32) & ((my_id as Bytes).length == 32),
+        BadMemberInputs;
+    shrincs_verify(public_key, sha256(delegated_puzzle_hash + my_id), signature);
+    return [AssertMyCoinId { coin_id: my_id }];
+}

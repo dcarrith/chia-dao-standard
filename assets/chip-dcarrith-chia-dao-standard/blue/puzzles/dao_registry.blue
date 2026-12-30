@@ -1,0 +1,388 @@
+// dao_registry.blue
+// ===========================================================================
+// Depth-32 Indexed Merkle Tree (IMT) nullifier registry (`chia-dao-v1`
+// Module #11) for Sybil-resistant one-member-one-vote (1p1v) DAOs.
+// ===========================================================================
+
+import dao_lib::*;
+import dao_mint_eve::MintOutput;
+
+inline const DEPTH: Int = 32;
+inline const MAX_SIZE: Int = 4294967296; // 2^32
+inline const EMPTY_NODE: Bytes32 = 0x981fc8d471a8b01932e384ac1cd0a062c4db2c0e1358619a83d167f5e84e6a17;
+inline const OP_ENROLL: Int = 1;
+inline const OP_REVOKE: Int = 2;
+inline const OP_REENROLL: Int = 3;
+inline const REQ_SUPPLY: Int = 2;
+
+export struct RegistryConfig {
+    treasury_id: Bytes32,
+    registrar_id: Bytes32,
+    issuer_pk: PublicKey | nil,
+    lockup_mod_hash: Bytes32,
+    mint_eve_mod_hash: Bytes32,
+    max_lock_blocks: Int,
+}
+
+export struct ImtLeaf {
+    value: Bytes32 | nil,
+    next: Bytes32 | nil,
+    data: Any,
+}
+
+export struct EnrollOp {
+    kind: Int = OP_ENROLL,
+    nullifier: Bytes32,
+    pubkey: PublicKey,
+    low_leaf: ImtLeaf,
+    low_idx: Int,
+    low_path: List<Bytes32>,
+    new_path: List<Bytes32>,
+}
+
+export struct RevokeOp {
+    kind: Int = OP_REVOKE,
+    nullifier: Bytes32,
+    next: Bytes32 | nil,
+    pubkey: PublicKey,
+    votes_hash: Bytes32,
+    epoch: Int,
+    idx: Int,
+    path: List<Bytes32>,
+}
+
+export struct ReenrollOp {
+    kind: Int = OP_REENROLL,
+    nullifier: Bytes32,
+    new_pubkey: PublicKey,
+    next: Bytes32 | nil,
+    votes_hash: Bytes32,
+    epoch: Int,
+    idx: Int,
+    path: List<Bytes32>,
+}
+
+struct ProcessLeft {
+    root: Bytes32,
+    size: Int,
+    ...outputs: List<MintOutput>,
+}
+
+struct ProcessState {
+    left: ProcessLeft,
+    n_mints: Int,
+    revokes: List<Any>,
+    ...sigs: List<Condition>,
+}
+
+verify imt_size_monotonic_on_enroll(size: Int, low_idx: Int) {
+    assume size > 0;
+    assume size > low_idx;
+    assert size + 1 > size;
+    assert size + 1 > low_idx + 1;
+}
+
+fn self_inner_ph(mod_hash: Bytes32, config: RegistryConfig, root: Bytes32, size: Int) -> Bytes32 {
+    return curry_tree_hash(
+        mod_hash,
+        [
+            tree_hash_atom(mod_hash),
+            tree_hash(config),
+            tree_hash_atom(root),
+            tree_hash_atom(size as Bytes),
+        ],
+    );
+}
+
+inline fn leaf_node(leaf: ImtLeaf) -> Bytes32 {
+    return tree_hash_atom(tree_hash(leaf));
+}
+
+fn fold_path(node: Bytes32, idx: Int, path: List<Bytes32>, depth: Int) -> Bytes32
+  fails { BadMerkleProof } {
+    if path is nil {
+        if depth == DEPTH {
+            return node;
+        }
+        fail BadMerkleProof;
+    }
+    let sib = path.first;
+    assert (sib as Bytes).length == 32, BadMerkleProof;
+    let parent = if (idx & 1) != 0 {
+        tree_hash_pair(sib, node)
+    } else {
+        tree_hash_pair(node, sib)
+    };
+    return fold_path(parent, idx >>> 1, path.rest, depth + 1);
+}
+
+fn path_root(node: Bytes32, idx: Int, path: List<Bytes32>) -> Bytes32
+  fails { BadMerkleProof } {
+    if is_canonical_int(idx) & !(0 > idx) & (MAX_SIZE > idx) {
+        return fold_path(node, idx, path, 0);
+    }
+    fail BadMerkleProof;
+}
+
+fn member_lockup_ph(config: RegistryConfig, pk: PublicKey, votes_hash: Bytes32) -> Bytes32 {
+    return lockup_inner_puzzle_hash(config.lockup_mod_hash, config.max_lock_blocks, pk, votes_hash);
+}
+
+fn attest(
+    config: RegistryConfig,
+    nullifier: Bytes32,
+    pk: PublicKey,
+    epoch: Int,
+    sigs: List<Condition>,
+) -> List<Condition>
+  needs { Sig.AggSigUnsafe }
+  fails { MisconfiguredRegistry } {
+    if !(config.issuer_pk is nil) {
+        assert (config.issuer_pk as Bytes).length == 48, MisconfiguredRegistry;
+        return [
+            AggSigUnsafe {
+                public_key: config.issuer_pk,
+                message: sha256(
+                    "chia-dao-v1-attest"
+                        + config.treasury_id
+                        + nullifier
+                        + (pk as Bytes)
+                        + (epoch as Bytes),
+                ),
+            },
+            ...sigs,
+        ];
+    }
+    return sigs;
+}
+
+fn semantic(ops: List<Any>) -> List<Any> {
+    return for raw_op in ops {
+        let op = raw_op as (Int, (Bytes32, Any));
+        let kind = op.first;
+        let nullifier = op.rest.first;
+        if kind == OP_REVOKE {
+            [OP_REVOKE, nullifier]
+        } else {
+            let rest_pair = op.rest.rest as (PublicKey, Any);
+            [kind, nullifier, rest_pair.first]
+        }
+    };
+}
+
+fn process(
+    config: RegistryConfig,
+    ops: List<Any>,
+    root: Bytes32,
+    size: Int,
+    outputs: List<MintOutput>,
+    n_mints: Int,
+    revokes: List<Any>,
+    sigs: List<Condition>,
+) -> ProcessState
+  needs { Sig.AggSigUnsafe }
+  fails {
+    BadMerkleProof,
+    MisconfiguredRegistry,
+    InvalidEnroll,
+    InvalidRevoke,
+    InvalidReenroll,
+    UnknownRegistryOp
+  } {
+    if ops is nil {
+        return ProcessState { left: ProcessLeft { root, size, outputs }, n_mints, revokes, sigs };
+    }
+
+    let head = ops.first as (Int, Any);
+    let kind = head.first;
+
+    if kind == OP_ENROLL {
+        let op = ops.first as EnrollOp;
+        let lv = op.low_leaf.value as Bytes;
+        let ln = op.low_leaf.next;
+        let upper_ok = (ln is nil) || ((ln as Bytes) > (op.nullifier as Bytes));
+        let valid_low = ((op.nullifier as Bytes).length == 32)
+                & ((op.pubkey as Bytes).length == 48)
+                & (size > op.low_idx)
+                & ((op.nullifier as Bytes) > lv)
+            && upper_ok
+            && (path_root(leaf_node(op.low_leaf), op.low_idx, op.low_path) == root);
+        assert valid_low, InvalidEnroll;
+        let root1 = path_root(
+            leaf_node(ImtLeaf {
+                value: op.low_leaf.value,
+                next: op.nullifier,
+                data: op.low_leaf.data,
+            }),
+            op.low_idx,
+            op.low_path,
+        );
+        assert path_root(EMPTY_NODE, size, op.new_path) == root1, InvalidEnroll;
+        let new_root = path_root(
+            leaf_node(ImtLeaf { value: op.nullifier, next: ln, data: [1, op.pubkey, nil] }),
+            size,
+            op.new_path,
+        );
+        let out = MintOutput {
+            inner_puzzle_hash: member_lockup_ph(config, op.pubkey, H_NIL),
+            amount: 1,
+            memos: nil,
+        };
+        return process(
+            config,
+            ops.rest,
+            new_root,
+            size + 1,
+            [out, ...outputs],
+            n_mints + 1,
+            revokes,
+            attest(config, op.nullifier, op.pubkey, 0, sigs),
+        );
+    }
+
+    if kind == OP_REVOKE {
+        let op = ops.first as RevokeOp;
+        let cur_leaf = ImtLeaf {
+            value: op.nullifier,
+            next: op.next,
+            data: [1, op.pubkey, op.epoch],
+        };
+        let valid_rev = ((op.votes_hash as Bytes).length == 32)
+                & (size > op.idx)
+            && (path_root(leaf_node(cur_leaf), op.idx, op.path) == root);
+        assert valid_rev, InvalidRevoke;
+        let new_root = path_root(
+            leaf_node(ImtLeaf {
+                value: op.nullifier,
+                next: op.next,
+                data: [nil, op.votes_hash, op.epoch],
+            }),
+            op.idx,
+            op.path,
+        );
+        let rev_req = [REQ_SUPPLY, member_lockup_ph(config, op.pubkey, op.votes_hash), -1];
+        return process(
+            config,
+            ops.rest,
+            new_root,
+            size,
+            outputs,
+            n_mints,
+            [rev_req, ...revokes],
+            sigs,
+        );
+    }
+
+    if kind == OP_REENROLL {
+        let op = ops.first as ReenrollOp;
+        let new_epoch = op.epoch + 1;
+        let revoked_leaf = ImtLeaf {
+            value: op.nullifier,
+            next: op.next,
+            data: [nil, op.votes_hash, op.epoch],
+        };
+        let valid_re = ((op.new_pubkey as Bytes).length == 48)
+                & (size > op.idx)
+            && (path_root(leaf_node(revoked_leaf), op.idx, op.path) == root);
+        assert valid_re, InvalidReenroll;
+        let new_root = path_root(
+            leaf_node(ImtLeaf {
+                value: op.nullifier,
+                next: op.next,
+                data: [1, op.new_pubkey, new_epoch],
+            }),
+            op.idx,
+            op.path,
+        );
+        let out = MintOutput {
+            inner_puzzle_hash: member_lockup_ph(config, op.new_pubkey, op.votes_hash),
+            amount: 1,
+            memos: nil,
+        };
+        return process(
+            config,
+            ops.rest,
+            new_root,
+            size,
+            [out, ...outputs],
+            n_mints + 1,
+            revokes,
+            attest(config, op.nullifier, op.new_pubkey, new_epoch, sigs),
+        );
+    }
+
+    fail UnknownRegistryOp;
+}
+
+#[puzzle]
+export fn dao_registry(
+    #[curried] mod_hash: Bytes32,
+    #[curried] config: RegistryConfig,
+    #[curried] root: Bytes32,
+    #[curried] size: Int,
+    registrar_inner_ph: Bytes32,
+    treasury_inner_ph: Bytes32,
+    ops: List<Any>,
+) -> List<Condition>
+  needs {
+    Coin.AssertAmount,
+    Msg.Receive,
+    Msg.Send,
+    Ledger.CreateCoin,
+    Sig.AggSigUnsafe
+  }
+  fails {
+    BadMerkleProof,
+    MisconfiguredRegistry,
+    EmptyRegistryBatch,
+    InvalidEnroll,
+    InvalidRevoke,
+    InvalidReenroll,
+    UnknownRegistryOp
+  } {
+    let issuer_ok = (config.issuer_pk is nil) || ((config.issuer_pk as Bytes).length == 48);
+    let valid_cfg = ((config.treasury_id as Bytes).length == 32)
+            & ((config.registrar_id as Bytes).length == 32)
+        && issuer_ok
+        && ((config.lockup_mod_hash as Bytes).length == 32)
+            & ((config.mint_eve_mod_hash as Bytes).length == 32)
+            & ((root as Bytes).length == 32)
+            & is_canonical_int(size)
+            & (size > 0);
+    assert valid_cfg, MisconfiguredRegistry;
+    assert !(ops is nil), EmptyRegistryBatch;
+
+    let st = process(config, ops, root, size, nil, 0, nil, nil);
+    let requests = if !(st.left.outputs is nil) {
+        [
+            [
+                REQ_SUPPLY,
+                mint_eve_puzzle_hash(config.mint_eve_mod_hash, st.left.outputs),
+                st.n_mints,
+            ],
+            ...st.revokes,
+        ]
+    } else {
+        st.revokes
+    };
+
+    return [
+        AssertMyAmount { amount: 1 },
+        ReceiveMessage {
+            mode: MSG_PUZZLE_TO_PUZZLE,
+            message: sha256("chia-dao-v1-registry" + tree_hash(semantic(ops))),
+            sender: [singleton_puzzle_hash(config.registrar_id, registrar_inner_ph)],
+        },
+        SendMessage {
+            mode: MSG_PUZZLE_TO_PUZZLE,
+            message: module_message(requests),
+            receiver: [singleton_puzzle_hash(config.treasury_id, treasury_inner_ph)],
+        },
+        CreateCoin {
+            puzzle_hash: self_inner_ph(mod_hash, config, st.left.root, st.left.size),
+            amount: 1,
+            memos: Memos { value: [config.treasury_id] },
+        },
+        ...st.sigs,
+    ];
+}

@@ -1,0 +1,93 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_registry",
+  "entrypoint": "dao_registry",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0xe4965fcbc13f02dba4ec82e9e1f5abd65ec92572e26537f3d079fc389c743d0f",
+  "puzzle_bytes": 3274,
+  "ast_nodes": {
+    "atoms": 1390,
+    "pairs": 1389
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "config",
+      "type": "RegistryConfig"
+    },
+    {
+      "name": "root",
+      "type": "Bytes32"
+    },
+    {
+      "name": "size",
+      "type": "Int"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "registrar_inner_ph",
+      "type": "Bytes32"
+    },
+    {
+      "name": "treasury_inner_ph",
+      "type": "Bytes32"
+    },
+    {
+      "name": "ops",
+      "type": "List<Any>"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Sig.AggSigUnsafe"
+    ],
+    "fails": [
+      "BadMerkleProof",
+      "MisconfiguredRegistry",
+      "EmptyRegistryBatch",
+      "InvalidEnroll",
+      "InvalidRevoke",
+      "InvalidReenroll",
+      "UnknownRegistryOp"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "imt_size_monotonic_on_enroll",
+      "process::op_is_EnrollOp_crash_subsumption",
+      "process::op_is_RevokeOp_crash_subsumption",
+      "process::op_is_ReenrollOp_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "process::op_is_EnrollOp_crash_subsumption",
+      "process::op_is_RevokeOp_crash_subsumption",
+      "process::op_is_ReenrollOp_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_registry' (mod_hash 0xe4965fcbc13f..) requiring capabilities [Coin.AssertAmount, Msg.Receive, Msg.Send, Ledger.CreateCoin, Sig.AggSigUnsafe]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Sig.AggSigUnsafe"
+    ]
+  }
+}

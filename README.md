@@ -11,21 +11,27 @@ chia-dao-standard/
 ├── assets/
 │   └── chip-dcarrith-chia-dao-standard/           # Reference implementations, tests & tooling
 │       ├── AGENTS.md                              # Chia-for-Agents LLM & driver integration guide
-│       ├── constants.json                         # Machine-readable protocol constants & 26 mod_hashes
+│       ├── constants.json                         # Machine-readable protocol constants & 45 mod_hashes
 │       ├── llms-full.txt                          # Single-file concatenated LLM reference corpus
 │       ├── benchmark-report.md                    # Chialisp 26 vs. Rue 0.13.1 CLVM cost benchmarks
 │       ├── benchmark.json                         # Raw 31-scenario benchmark telemetry
-│       ├── opus/                                  # Normative Chialisp 26 (*standard-cl-26*) 13-puzzle suite
-│       │   ├── *.clsp / *.clsp.hex                # Reproducible compiled CLVM bytecode (31,764 B total)
+│       ├── opus/                                  # Normative Chialisp 26 (*standard-cl-26*) 15-puzzle suite
+│       │   ├── *.clsp / *.clsp.hex                # Reproducible compiled CLVM bytecode (31,764 B 13-core)
 │       │   ├── mod_hashes.json                    # Canonical Opus sha256tree module hashes
 │       │   ├── include/                           # dao_lib, dao_shapes, lockup_lib, pack, shapes, shrincs
 │       │   ├── tests/                             # 140-suite chia_rs consensus, attack, fuzz & SHRINCS tests
-│       │   └── tools/                             # decode_payload, clsp_coverage, self_check, testnet11
-│       └── rue/                                   # Statically typed Rue 0.13.1 13-puzzle companion suite
-│           ├── Rue.toml & build.py                # Reproducible Rue 0.13.1 compiler harness
-│           ├── mod_hashes.json                    # Canonical Rue sha256tree module hashes (25,554 B, -19.55%)
-│           ├── puzzles/*.rue                      # Rue source modules + shrincs_lib.rue + 14 inline tests
-│           └── dist/*.clsp.hex                    # Compiled CLVM hex artifacts
+│       │   └── tools/                             # decode_payload, clsp_coverage, self_check, 3-way bench
+│       ├── rue/                                   # Statically typed Rue 0.13.1 15-puzzle companion suite
+│       │   ├── Rue.toml & build.py                # Reproducible Rue 0.13.1 compiler harness
+│       │   ├── mod_hashes.json                    # Canonical Rue sha256tree module hashes (25,554 B, -19.55%)
+│       │   ├── puzzles/*.rue                      # Rue source modules + shrincs_lib.rue + 14 inline tests
+│       │   └── dist/*.clsp.hex                    # Compiled CLVM hex artifacts
+│       └── blue/                                  # Formally verified Blue 0.6.0 15-puzzle companion suite
+│           ├── build.py & BENCHMARK_3WAY.md       # Reproducible Blue 0.6.0 compiler & 3-way benchmark report
+│           ├── mod_hashes.json                    # Canonical Blue sha256tree module hashes (25,548 B, -19.57%)
+│           ├── puzzles/*.blue                     # Blue source modules (Z3 verify + needs/fails + 0 unchecked_cast)
+│           ├── dist/*.{clsp.hex,abi.json,driver.*} # Compiled CLVM hex, CHIP-0043 ABIs & Rust/TS drivers
+│           └── testnet11_live_runner.py           # Live Chia testnet11 4-bundle SpendBundle execution runner
 ├── scripts/
 │   └── export_to_chips_fork.sh                    # Syncs CHIPs/ + assets/ into a Chia-Network/chips fork
 └── LICENSE                                        # CC0 1.0 Universal (per CHIP-0001 requirement)
@@ -33,7 +39,7 @@ chia-dao-standard/
 
 ## Thirteen Standard Puzzles (`chia-dao-v1`)
 
-Compiled across both **Chialisp 26** (`chialisp==0.7.0`, `*standard-cl-26*`, `31,764 B` total) and **Rue `0.13.1`** (`rue-cli v0.13.1`, `25,554 B` total — **`-19.55%` smaller across `13/13` modules**):
+Compiled across **Chialisp 26** (`chialisp==0.7.0`, `*standard-cl-26*`, `31,764 B` total), **Rue `0.13.1`** (`rue-cli v0.13.1`, `25,554 B` total — `-19.55%`), and **Blue `0.6.0`** (`blue-cli v0.6.0`, **`25,548 B` total — `-19.57%`**, with Z3 SMT formal invariants, typed `needs`/`fails` capabilities, and `140/140` `chia_rs` `MEMPOOL_MODE` consensus parity):
 
 | # | Puzzle | Role | Chialisp 26 `mod_hash` (`opus`) | Rue `0.13.1` `mod_hash` (`rue`) |
 |---:|:---|:---|:---|:---|
@@ -71,13 +77,14 @@ git submodule update --remote --merge puzzles/chia-dao-standard
 ## Verification & Exporting to `Chia-Network/chips`
 
 ```bash
-# 1. Verify all 26 compiled .clsp.hex artifacts match mod_hashes.json & constants.json
+# 1. Verify all 45 compiled .clsp.hex artifacts (Opus, Rue & Blue) match mod_hashes.json & constants.json
 python3 -m venv .venv && .venv/bin/pip install chialisp chia_rs clvm clvm_tools_rs chia_puzzles_py cryptography
 .venv/bin/python assets/chip-dcarrith-chia-dao-standard/opus/tools/self_check.py
 
-# 2. Run all 140 chia_rs consensus & adversarial test suites (Opus & Rue), 14 Rue inline tests & 100% branch coverage
+# 2. Run all 140 chia_rs consensus & adversarial test suites across Opus, Rue, and Blue
 (cd assets/chip-dcarrith-chia-dao-standard/opus/tests && ../../../../.venv/bin/python test_opus_dao.py)
 (cd assets/chip-dcarrith-chia-dao-standard/opus/tests && DAO_SUITE=rue ../../../../.venv/bin/python test_opus_dao.py)
+(cd assets/chip-dcarrith-chia-dao-standard/opus/tests && DAO_SUITE=blue ../../../../.venv/bin/python test_opus_dao.py)
 (cd assets/chip-dcarrith-chia-dao-standard/rue && rue test)
 .venv/bin/python assets/chip-dcarrith-chia-dao-standard/opus/tools/clsp_coverage.py --fail-under 100
 

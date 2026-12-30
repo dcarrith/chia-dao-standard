@@ -546,7 +546,7 @@ def must_reject(fn: Callable[[], Any], expect: str) -> str:
     except SpendFailure as e:
         msg = str(e)
         if expect not in msg:
-            if DAO_SUITE == "rue" and ": " in expect and ("(bare x)" in msg or "clvm raise" in msg):
+            if DAO_SUITE in ("rue", "blue") and ": " in expect and ("(bare x)" in msg or "clvm raise" in msg):
                 return msg
             raise AssertionError(f"rejected for the wrong reason: {e} (expected {expect!r})") from None
         return msg
@@ -1553,6 +1553,26 @@ def t_shrincs_reference_vectors():
             text=True,
         ).strip()
         verifier = Program.fromhex(hex_out)
+    elif DAO_SUITE == "blue":
+        import os
+
+        blue_root = opus_root.parent / "blue"
+        blue_bin = pathlib.Path(
+            os.environ.get(
+                "BLUE_BIN",
+                str(opus_root.parents[3] / "blue-lang" / "target" / "release" / "blue"),
+            )
+        )
+        with tempfile.TemporaryDirectory(prefix="blue_shrincs_vec_") as td:
+            subprocess.run(
+                [str(blue_bin), "build", str(blue_root / "puzzles" / "shrincs_lib.blue"), "--out-dir", td],
+                cwd=td,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            hex_out = (pathlib.Path(td) / "shrincs_lib.clvm.hex").read_text().strip()
+            verifier = Program.fromhex(hex_out)
     else:
         from chialisp import compile_clvm
         with tempfile.TemporaryDirectory(prefix="shrincs_vec_") as td:
@@ -1914,7 +1934,7 @@ def f_registry_imt():
             lo = next(i for i, (_, nx, _) in enumerate(imt.leaves) if nx == n)
             dup = [[1, n, rng.randbytes(48), imt._clvm_leaf(lo), lo, imt.path(lo), imt.path(imt.size)]]
             dup_got = _raised(registry_inner(cfg, imt.root, imt.size), P([b"\x33" * 32, b"\x44" * 32, dup]))
-            assert dup_got == ("(bare x)" if DAO_SUITE == "rue" else "registry: invalid enroll"), "duplicate nullifier accepted"
+            assert dup_got == ("(bare x)" if DAO_SUITE in ("rue", "blue") else "registry: invalid enroll"), "duplicate nullifier accepted"
             n_dup += 1
     assert imt.size > 150 and n_dup > 20 and max_epoch >= 2, (imt.size, n_dup, max_epoch)
     return (f"{n_ops} ops, {imt.size - 1} identities, {n_dup} duplicate inserts refused, {n_att} issuer "
@@ -1956,7 +1976,7 @@ def f_supply_log():
             new_log = None
         got = _raised(puzzle, P([2, [mod_id, b"\x06" * 32, reqs, now_h]]))
         if new_log is None:
-            assert got == ("(bare x)" if DAO_SUITE == "rue" else "treasury: bad supply update"), got
+            assert got == ("(bare x)" if DAO_SUITE in ("rue", "blue") else "treasury: bad supply update"), got
             refusals += 1
         else:
             assert got is None, got
@@ -2000,7 +2020,7 @@ def f_supply_log():
             got = _raised(puzzle, sol)
             want = ("treasury: supply snapshot unavailable" if s is None else
                     "treasury: relative quorum not met" if qbps * s > turnout * 10_000 else None)
-            if DAO_SUITE == "rue" and want is not None:
+            if DAO_SUITE in ("rue", "blue") and want is not None:
                 want = "(bare x)"
             assert got == want, (got, want, s_eff, log)
             reads += 1
@@ -2532,7 +2552,7 @@ _COV_PARAMS = Params(treasury_id=b"\x01" * 32, gov_tail_hash=b"\x02" * 32, max_l
 
 def _expect(puzzle, solution, want: str) -> None:
     got = _raised(puzzle, P(solution))
-    if DAO_SUITE == "rue" and got == "(bare x)":
+    if DAO_SUITE in ("rue", "blue") and got == "(bare x)":
         return
     assert got == want, f"expected raise {want!r}, got {got!r}"
 

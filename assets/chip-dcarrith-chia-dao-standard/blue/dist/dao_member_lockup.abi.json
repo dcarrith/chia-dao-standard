@@ -1,0 +1,82 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_member_lockup",
+  "entrypoint": "dao_member_lockup",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x650be14e1d2200354ec0280abee5d58af8f416b222d1e11977f5da5124e8c3f1",
+  "puzzle_bytes": 1399,
+  "ast_nodes": {
+    "atoms": 534,
+    "pairs": 533
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "max_lock_blocks",
+      "type": "Int"
+    },
+    {
+      "name": "owner_pubkey",
+      "type": "PublicKey"
+    },
+    {
+      "name": "active_votes",
+      "type": "List<ActiveVote>"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "action",
+      "type": "Int"
+    },
+    {
+      "name": "args",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Sig.AggSigMe",
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Cat.RunTail"
+    ],
+    "fails": [
+      "InvalidVote",
+      "UnknownMemberLockupAction"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "soulbound_positive_unit",
+      "dao_member_lockup::rev_is_RevokeArgs_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "dao_member_lockup::rev_is_RevokeArgs_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 2
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_member_lockup' (mod_hash 0x650be14e1d22..) requiring capabilities [Sig.AggSigMe, Coin.AssertAmount, Time.Assert, Msg.Send, Ledger.CreateCoin, Cat.RunTail]",
+    "permitted_ledger_actions": [
+      "Sig.AggSigMe",
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Cat.RunTail"
+    ]
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_mint_eve",
+  "entrypoint": "dao_mint_eve",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x2e1c7da056417012976fc47712af4f2fcd1534ca643d7e34d9b882ff2b9f944c",
+  "puzzle_bytes": 166,
+  "ast_nodes": {
+    "atoms": 83,
+    "pairs": 82
+  },
+  "curried_params": [
+    {
+      "name": "outputs",
+      "type": "List<MintOutput>"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "tail_reveal",
+      "type": "Any"
+    },
+    {
+      "name": "tail_solution",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Ledger.CreateCoin",
+      "Cat.RunTail"
+    ],
+    "fails": [
+      "NonPositiveAmount"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "mint_amount_positive"
+    ],
+    "crash_subsumed_guards_erased": [],
+    "totality_strict_ifs_lowered": 1
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_mint_eve' (mod_hash 0x2e1c7da05641..) requiring capabilities [Ledger.CreateCoin, Cat.RunTail]",
+    "permitted_ledger_actions": [
+      "Ledger.CreateCoin",
+      "Cat.RunTail"
+    ]
+  }
+}

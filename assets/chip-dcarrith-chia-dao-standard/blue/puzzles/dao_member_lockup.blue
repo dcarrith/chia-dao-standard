@@ -1,0 +1,61 @@
+// dao_member_lockup.blue
+// ===========================================================================
+// Soulbound one-member-one-vote (1p1v) membership CAT2 lockup (`chia-dao-v1`
+// Module #4). Shares curry shape with `dao_vote_lockup` so `dao_proposal`
+// tallies token-weighted and 1p1v votes identically.
+// ===========================================================================
+
+import dao_lib::*;
+import lockup_lib::*;
+
+inline const ACTION_VOTE: Int = 1;
+inline const ACTION_REVOKE: Int = 2;
+
+export struct RevokeArgs {
+    tail_reveal: Any,
+    tail_solution: Any,
+}
+
+verify soulbound_positive_unit(my_amount: Int) {
+    assume my_amount == 1;
+    assert my_amount > 0;
+}
+
+#[puzzle]
+export fn dao_member_lockup(
+    #[curried] mod_hash: Bytes32,
+    #[curried] max_lock_blocks: Int,
+    #[curried] owner_pubkey: PublicKey,
+    #[curried] active_votes: List<ActiveVote>,
+    action: Int,
+    args: Any,
+) -> List<CatInnerCondition>
+  needs {
+    Sig.AggSigMe,
+    Coin.AssertAmount,
+    Time.Assert,
+    Msg.Send,
+    Ledger.CreateCoin,
+    Cat.RunTail
+  }
+  fails { InvalidVote, UnknownMemberLockupAction } {
+    if action == ACTION_VOTE {
+        return lockup_vote(
+            mod_hash,
+            max_lock_blocks,
+            owner_pubkey,
+            active_votes,
+            args as VoteArgs,
+        );
+    }
+
+    if action == ACTION_REVOKE {
+        let rev = args as RevokeArgs;
+        return [RunTailCondition {
+            tail_reveal: rev.tail_reveal,
+            tail_solution: rev.tail_solution,
+        }];
+    }
+
+    fail UnknownMemberLockupAction;
+}

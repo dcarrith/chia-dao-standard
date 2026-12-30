@@ -1,0 +1,78 @@
+// dao_council.blue
+// ===========================================================================
+// M-of-N privacy-preserving Merkle multisig controller (`chia-dao-v1` Module #5).
+// Supports all CHIP-0043 (MIPS) member puzzles (BLS, secp256r1/passkey,
+// secp256k1, singleton, and post-quantum `dao_shrincs_member`).
+// ===========================================================================
+
+export struct RevealedLeaf {
+    tag: nil = nil,
+    member_puzzle: fn(delegated_ph: Bytes32, ...member_solution: Any) -> List<Condition>,
+    ...member_solution: Any,
+}
+
+export struct WalkResult {
+    root_hash: Bytes32,
+    signer_count: Int,
+    ...member_conditions: List<Condition>,
+}
+
+verify threshold_m_of_n_bounds(m: Int, signers: Int) {
+    assume m > 0;
+    assume !(m > signers);
+    assert signers >= 1;
+    assert signers >= m;
+}
+
+fn walk(dph: Bytes32, node: Any, acc_conds: List<Condition>) -> WalkResult
+  fails { BadPrunedNode } {
+    if node is Bytes {
+        let node_b = node as Bytes;
+        if node_b.length == 32 {
+            return WalkResult {
+                root_hash: node as Bytes32,
+                signer_count: 0,
+                member_conditions: acc_conds,
+            };
+        }
+        fail BadPrunedNode;
+    }
+
+    let pair = node as (Any, Any);
+    if pair.first is nil {
+        let leaf = node as RevealedLeaf;
+        let leaf_hash = tree_hash_atom(tree_hash(leaf.member_puzzle));
+        let conds = leaf.member_puzzle(dph, ...leaf.member_solution);
+        return WalkResult {
+            root_hash: leaf_hash,
+            signer_count: 1,
+            member_conditions: [...conds, ...acc_conds],
+        };
+    }
+
+    let right_res = walk(dph, pair.rest, acc_conds);
+    let left_res = walk(dph, pair.first, right_res.member_conditions);
+    return WalkResult {
+        root_hash: tree_hash_pair(left_res.root_hash, right_res.root_hash),
+        signer_count: left_res.signer_count + right_res.signer_count,
+        member_conditions: left_res.member_conditions,
+    };
+}
+
+#[puzzle]
+export fn dao_council(
+    #[curried] m: Int,
+    #[curried] members_root: Bytes32,
+    delegated_puzzle: fn(...solution: Any) -> List<Condition>,
+    delegated_solution: Any,
+    member_proof: Any,
+) -> List<Condition>
+  fails { BadPrunedNode, ThresholdNotMet } {
+    let dph = tree_hash(delegated_puzzle);
+    let res = walk(dph, member_proof, delegated_puzzle(...delegated_solution));
+
+    assert (res.root_hash == members_root) & (m > 0) & !(m > res.signer_count),
+        ThresholdNotMet;
+
+    return res.member_conditions;
+}

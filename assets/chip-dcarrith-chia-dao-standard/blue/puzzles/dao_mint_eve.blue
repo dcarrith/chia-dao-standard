@@ -1,0 +1,53 @@
+// dao_mint_eve.blue
+// ===========================================================================
+// Permissionless CAT2 issuance eve puzzle (`chia-dao-v1` Module #9) in Blue.
+// Demonstrates Blood-style `needs`/`fails` capabilities, 7-byte `(a 2 1)`
+// identity trampoline, Z3 positive-issuance verification, and totality-guided
+// strict `i` lowering.
+// ===========================================================================
+
+export struct MintOutput {
+    inner_puzzle_hash: Bytes32,
+    amount: Int,
+    memos: Any,
+}
+
+export struct RunTailCondition {
+    opcode = CREATE_COIN,
+    puzzle_hash = nil,
+    amount = -113,
+    tail_reveal: Any,
+    tail_solution: Any,
+}
+
+verify mint_amount_positive(amount: Int) {
+    assume amount > 0;
+    assert amount >= 1;
+}
+
+#[puzzle]
+export fn dao_mint_eve(
+    #[curried] outputs: List<MintOutput>,
+    tail_reveal: Any,
+    tail_solution: Any,
+) needs { Ledger.CreateCoin, Cat.RunTail }
+  fails { NonPositiveAmount } {
+    if outputs is nil {
+        return [RunTailCondition { tail_reveal, tail_solution }];
+    }
+
+    let first = outputs.first;
+    assert first.amount > 0, NonPositiveAmount;
+
+    emit CreateCoin {
+        puzzle_hash: first.inner_puzzle_hash,
+        amount: first.amount,
+        memos: if first.memos is nil {
+            nil
+        } else {
+            Memos { value: first.memos }
+        },
+    };
+
+    return dao_mint_eve(outputs.rest, tail_reveal, tail_solution);
+}

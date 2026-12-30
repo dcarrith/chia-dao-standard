@@ -1,0 +1,100 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_treasury",
+  "entrypoint": "dao_treasury",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x1e8db1ab6dfb2cc735908205412901d5f2921ee6ee5f556d357e3290b658cc64",
+  "puzzle_bytes": 4660,
+  "ast_nodes": {
+    "atoms": 2040,
+    "pairs": 2039
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "params",
+      "type": "DaoParams"
+    },
+    {
+      "name": "modules",
+      "type": "List<ModulePerm>"
+    },
+    {
+      "name": "quorum_bps",
+      "type": "Int"
+    },
+    {
+      "name": "supply_log",
+      "type": "Any"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "action",
+      "type": "Int"
+    },
+    {
+      "name": "args",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Ledger.Remark"
+    ],
+    "fails": [
+      "SupplySnapshotUnavailable",
+      "BadSupplyUpdate",
+      "BadQuorumBps",
+      "ForbiddenPayloadCondition",
+      "SupplyMessagesMustUseSupplyOps",
+      "CreateCoinForbiddenInPayload",
+      "BadSupplyOp",
+      "ExclusiveUpgradeAndSupply",
+      "BadNewInnerPh",
+      "RelativeQuorumNotMet",
+      "NoRelativeQuorumToFail",
+      "RelativeQuorumMet",
+      "UnknownTreasuryModule",
+      "LacksVaultPermission",
+      "LacksSupplyPermission",
+      "BadModuleRequest",
+      "BootstrapUnavailable",
+      "UnknownTreasuryAction",
+      "AwaitingGenesis"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "supply_non_negative_after_delta"
+    ],
+    "crash_subsumed_guards_erased": [],
+    "totality_strict_ifs_lowered": 15
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_treasury' (mod_hash 0x1e8db1ab6dfb..) requiring capabilities [Coin.AssertAmount, Time.Assert, Msg.Receive, Msg.Send, Ledger.CreateCoin, Ledger.Remark]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Ledger.Remark"
+    ]
+  }
+}

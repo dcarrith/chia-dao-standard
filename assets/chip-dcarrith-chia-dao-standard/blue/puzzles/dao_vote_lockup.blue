@@ -1,0 +1,79 @@
+// dao_vote_lockup.blue
+// ===========================================================================
+// Token-weighted governance CAT2 vote lockup (`chia-dao-v1` Module #3).
+// ===========================================================================
+
+import dao_lib::*;
+import lockup_lib::*;
+
+inline const ACTION_VOTE: Int = 1;
+inline const ACTION_EXIT: Int = 2;
+
+export struct ExitLockupArgs {
+    delegated_puzzle: fn(...solution: Any) -> List<CatInnerCondition>,
+    delegated_solution: Any,
+}
+
+verify exit_height_after_all_votes(vote_end: Int, max_active_end: Int, current_height: Int) {
+    assume max_active_end >= vote_end;
+    assume current_height >= max_active_end;
+    assert current_height >= vote_end;
+}
+
+fn exit_lockup(
+    owner_pubkey: PublicKey,
+    active_votes: List<ActiveVote>,
+    delegated_puzzle: fn(...solution: Any) -> List<CatInnerCondition>,
+    delegated_solution: Any,
+) -> List<CatInnerCondition>
+  needs { Time.Assert, Sig.AggSigMe } {
+    let delegated_conds = delegated_puzzle(...delegated_solution);
+    return [
+        AssertHeightAbsolute { height: 0 + max_end(active_votes) },
+        AggSigMe {
+            public_key: owner_pubkey,
+            message: sha256("chia-dao-v1-exit" + tree_hash(delegated_puzzle)),
+        },
+        ...delegated_conds,
+    ];
+}
+
+#[puzzle]
+export fn dao_vote_lockup(
+    #[curried] mod_hash: Bytes32,
+    #[curried] max_lock_blocks: Int,
+    #[curried] owner_pubkey: PublicKey,
+    #[curried] active_votes: List<ActiveVote>,
+    action: Int,
+    args: Any,
+) -> List<CatInnerCondition>
+  needs {
+    Sig.AggSigMe,
+    Coin.AssertAmount,
+    Time.Assert,
+    Msg.Send,
+    Ledger.CreateCoin
+  }
+  fails { InvalidVote, UnknownLockupAction } {
+    if action == ACTION_VOTE {
+        return lockup_vote(
+            mod_hash,
+            max_lock_blocks,
+            owner_pubkey,
+            active_votes,
+            args as VoteArgs,
+        );
+    }
+
+    if action == ACTION_EXIT {
+        let exit_args = args as ExitLockupArgs;
+        return exit_lockup(
+            owner_pubkey,
+            active_votes,
+            exit_args.delegated_puzzle,
+            exit_args.delegated_solution,
+        );
+    }
+
+    fail UnknownLockupAction;
+}

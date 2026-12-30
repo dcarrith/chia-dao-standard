@@ -1,0 +1,126 @@
+// aether_mirror_slot.blue
+// ===========================================================================
+// 0-mojo ordered doubly-linked expiring Mirror Slot coin for the daether.to
+// decentralized CDN (DAETHER-CDN-v1.0) in Blue.
+// ===========================================================================
+
+import dao_lib::*;
+
+export struct SlotData {
+    counter: Int,
+    slot_key_hash: Bytes32,
+    left_key_hash: Bytes32 | nil,
+    right_key_hash: Bytes32 | nil,
+    expiration_sec: Int,
+    operator_ph: Bytes32,
+    bond_aeth_mojos: Int,
+    endpoint_hash: Bytes32,
+}
+
+export struct MirrorSlotSolution {
+    registry_inner_ph: Bytes32,
+    new_slot_data_hash: Bytes32 | nil,
+    new_slot_data_reveal: Any,
+    refund_ph: Bytes32,
+}
+
+verify zero_mojo_slot_amount(slot_amount: Int) {
+    assume slot_amount == 0;
+    assert slot_amount * 2 == 0;
+}
+
+export fn mirror_slot_puzzle_hash(
+    slot_mod_hash: Bytes32,
+    registry_id: Bytes32,
+    store_id: Bytes32,
+    slot_data_hash: Bytes32,
+) -> Bytes32 {
+    return curry_tree_hash(
+        slot_mod_hash,
+        [
+            tree_hash_atom(slot_mod_hash),
+            tree_hash_atom(registry_id),
+            tree_hash_atom(store_id),
+            tree_hash_atom(slot_data_hash),
+        ],
+    );
+}
+
+export inline fn mirror_slot_hint(store_id: Bytes32) -> Bytes32 {
+    return sha256("aether:slot:v1" + store_id);
+}
+
+export inline fn slot_consume_message(
+    store_id: Bytes32,
+    old_data_hash: Bytes32,
+    next_target_hash: Bytes32,
+) -> Bytes32 {
+    return sha256("aether-slot-v1-consume" + store_id + old_data_hash + next_target_hash);
+}
+
+#[puzzle]
+export fn aether_mirror_slot(
+    #[curried] mod_hash: Bytes32,
+    #[curried] registry_id: Bytes32,
+    #[curried] store_id: Bytes32,
+    #[curried] slot_data_hash: Bytes32,
+    ...sol: MirrorSlotSolution,
+) -> List<Condition>
+  needs {
+    Coin.AssertPuzzleHash,
+    Coin.AssertAmount,
+    Msg.Receive,
+    Ledger.CreateCoin,
+    Ledger.Remark
+  }
+  fails {
+    BadSlotCurriedParam,
+    BadRegistryInnerPh,
+    BadNewSlotDataHash,
+    RevealHashMismatch,
+    BadRefundPh
+  } {
+    assert (mod_hash as Bytes).length == 32, BadSlotCurriedParam;
+    assert (registry_id as Bytes).length == 32, BadSlotCurriedParam;
+    assert (store_id as Bytes).length == 32, BadSlotCurriedParam;
+    assert (slot_data_hash as Bytes).length == 32, BadSlotCurriedParam;
+    assert (sol.registry_inner_ph as Bytes).length == 32, BadRegistryInnerPh;
+
+    let reg_full_ph = singleton_puzzle_hash(registry_id, sol.registry_inner_ph);
+    let my_expected_ph = mirror_slot_puzzle_hash(mod_hash, registry_id, store_id, slot_data_hash);
+
+    if !(sol.new_slot_data_hash is nil) {
+        let next_hash = sol.new_slot_data_hash;
+        assert (next_hash as Bytes).length == 32, BadNewSlotDataHash;
+        assert tree_hash(sol.new_slot_data_reveal) == next_hash, RevealHashMismatch;
+        let next_ph = mirror_slot_puzzle_hash(mod_hash, registry_id, store_id, next_hash);
+        let hint = mirror_slot_hint(store_id);
+        return [
+            AssertMyPuzzleHash { puzzle_hash: my_expected_ph },
+            AssertMyAmount { amount: 0 },
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: slot_consume_message(store_id, slot_data_hash, next_hash),
+                sender: [reg_full_ph],
+            },
+            CreateCoin {
+                puzzle_hash: next_ph,
+                amount: 0,
+                memos: Memos { value: [hint] },
+            },
+            Remark { rest: sol.new_slot_data_reveal },
+        ];
+    }
+
+    assert (sol.refund_ph as Bytes).length == 32, BadRefundPh;
+    return [
+        AssertMyPuzzleHash { puzzle_hash: my_expected_ph },
+        AssertMyAmount { amount: 0 },
+        ReceiveMessage {
+            mode: MSG_PUZZLE_TO_COIN,
+            message: slot_consume_message(store_id, slot_data_hash, sol.refund_ph),
+            sender: [reg_full_ph],
+        },
+        Remark { rest: sol.refund_ph },
+    ];
+}

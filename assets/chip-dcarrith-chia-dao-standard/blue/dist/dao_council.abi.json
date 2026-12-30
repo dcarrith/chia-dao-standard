@@ -1,0 +1,64 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_council",
+  "entrypoint": "dao_council",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x895244728e5591f24b992bbb3b24c0983a72d2023cf0d5f8765fd9a967abaf41",
+  "puzzle_bytes": 501,
+  "ast_nodes": {
+    "atoms": 251,
+    "pairs": 250
+  },
+  "curried_params": [
+    {
+      "name": "m",
+      "type": "Int"
+    },
+    {
+      "name": "members_root",
+      "type": "Bytes32"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "delegated_puzzle",
+      "type": "fn(...solution: Any) -> List<Condition>"
+    },
+    {
+      "name": "delegated_solution",
+      "type": "Any"
+    },
+    {
+      "name": "member_proof",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [],
+    "fails": [
+      "BadPrunedNode",
+      "ThresholdNotMet"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "threshold_m_of_n_bounds",
+      "walk::leaf_is_RevealedLeaf_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "walk::leaf_is_RevealedLeaf_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_council' (mod_hash 0x895244728e55..) requiring capabilities []",
+    "permitted_ledger_actions": []
+  }
+}

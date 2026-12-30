@@ -52,10 +52,20 @@ RUE_MOD_HASHES = (
     if _RUE_HASHES_PATH.exists()
     else {}
 )
+_BLUE_HASHES_PATH = HERE.parent / "blue" / "mod_hashes.json"
+BLUE_MOD_HASHES = (
+    {k: bytes.fromhex(v) for k, v in json.loads(_BLUE_HASHES_PATH.read_text()).items()}
+    if _BLUE_HASHES_PATH.exists()
+    else {}
+)
 
 
 def is_known_mod(mod_hash: bytes, name: str) -> bool:
-    return mod_hash == MOD_HASHES.get(name) or mod_hash == RUE_MOD_HASHES.get(name)
+    return (
+        mod_hash == MOD_HASHES.get(name)
+        or mod_hash == RUE_MOD_HASHES.get(name)
+        or mod_hash == BLUE_MOD_HASHES.get(name)
+    )
 
 SINGLETON_MOD_HASH = bytes.fromhex("7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f")
 SINGLETON_LAUNCHER_HASH = bytes.fromhex("eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9")
@@ -128,6 +138,8 @@ def all_vault_phs(treasury_id: bytes) -> set[bytes]:
     out = {vault_ph(treasury_id, MOD_HASHES["p2_dao_vault"])}
     if "p2_dao_vault" in RUE_MOD_HASHES:
         out.add(vault_ph(treasury_id, RUE_MOD_HASHES["p2_dao_vault"]))
+    if "p2_dao_vault" in BLUE_MOD_HASHES:
+        out.add(vault_ph(treasury_id, BLUE_MOD_HASHES["p2_dao_vault"]))
     return out
 
 

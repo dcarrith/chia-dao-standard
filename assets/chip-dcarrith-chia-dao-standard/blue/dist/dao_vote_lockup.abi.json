@@ -1,0 +1,80 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_vote_lockup",
+  "entrypoint": "dao_vote_lockup",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0xc4ce139969451e2ec112f512a7206cc4078fe7160e8b31fbf0d3e254267b6d3d",
+  "puzzle_bytes": 1534,
+  "ast_nodes": {
+    "atoms": 593,
+    "pairs": 592
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "max_lock_blocks",
+      "type": "Int"
+    },
+    {
+      "name": "owner_pubkey",
+      "type": "PublicKey"
+    },
+    {
+      "name": "active_votes",
+      "type": "List<ActiveVote>"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "action",
+      "type": "Int"
+    },
+    {
+      "name": "args",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Sig.AggSigMe",
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Msg.Send",
+      "Ledger.CreateCoin"
+    ],
+    "fails": [
+      "InvalidVote",
+      "UnknownLockupAction"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "exit_height_after_all_votes",
+      "dao_vote_lockup::exit_args_is_ExitLockupArgs_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "dao_vote_lockup::exit_args_is_ExitLockupArgs_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 3
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_vote_lockup' (mod_hash 0xc4ce13996945..) requiring capabilities [Sig.AggSigMe, Coin.AssertAmount, Time.Assert, Msg.Send, Ledger.CreateCoin]",
+    "permitted_ledger_actions": [
+      "Sig.AggSigMe",
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Msg.Send",
+      "Ledger.CreateCoin"
+    ]
+  }
+}

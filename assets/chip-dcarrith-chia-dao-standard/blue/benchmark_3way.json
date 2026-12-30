@@ -1,0 +1,2788 @@
+{
+  "standard": "CHIP-dcarrith-chia-dao-standard",
+  "suiteVersion": "chia-dao-v1",
+  "generatedAt": "2026-12-30T03:31:32Z",
+  "toolchains": {
+    "opus": "chialisp 0.7.0 (*standard-cl-26*)",
+    "rue": "rue-cli 0.13.1 (clvmr 0.22.0 HIR/LIR optimizer)",
+    "blue": "blue-cli 0.6.0 (Blood + Rue synthesis: Z3 SMT verify + Two-Sorted E-Graph + (CODE . POOL) Pair-Slot Threading)"
+  },
+  "summary": {
+    "core13OpusBytes": 31764,
+    "core13RueBytes": 25554,
+    "core13BlueBytes": 25548,
+    "core13BlueVsOpusBytesPct": -19.57,
+    "core13BlueVsRueBytesPct": -0.02,
+    "all15OpusBytes": 37463,
+    "all15RueBytes": 29797,
+    "all15BlueBytes": 30125,
+    "all15BlueVsOpusBytesPct": -19.59,
+    "all15BlueVsRueBytesPct": 1.1,
+    "blueBeatsOpusModules": 15,
+    "blueBeatsRueModules": 7,
+    "scenariosCount": 31,
+    "avgOpusExecCost": 1255659,
+    "avgRueExecCost": 1078410,
+    "avgBlueExecCost": 1082881,
+    "avgBlueVsOpusExecPct": -13.76,
+    "avgBlueVsRueExecPct": 0.41,
+    "avgOpusMempoolCost": 40968691,
+    "avgRueMempoolCost": 34581635,
+    "avgBlueMempoolCost": 34485849,
+    "avgBlueVsOpusMempoolPct": -15.82,
+    "avgBlueVsRueMempoolPct": -0.28,
+    "blueBeatsOpusMempoolScenarios": 31,
+    "blueBeatsRueMempoolScenarios": 16
+  },
+  "puzzles": [
+    {
+      "name": "dao_treasury",
+      "layer": "Singleton Inner",
+      "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
+      "opus": {
+        "name": "dao_treasury",
+        "layer": "Singleton Inner",
+        "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
+        "sourceLoc": 235,
+        "compileMs": 60122.37,
+        "compiledBytes": 6156,
+        "byteCost": 73872000,
+        "atoms": 2494,
+        "pairs": 2493,
+        "maxDepth": 82,
+        "modHash": "ed0b858428edd82a844b487487f1e712da8c5f6ad0f898059f1f85d0d5c2b540"
+      },
+      "rue": {
+        "name": "dao_treasury",
+        "layer": "Singleton Inner",
+        "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
+        "sourceLoc": 599,
+        "compileMs": 2013.86,
+        "compiledBytes": 4861,
+        "byteCost": 58332000,
+        "atoms": 2242,
+        "pairs": 2241,
+        "maxDepth": 73,
+        "modHash": "067860e9b27b5670780dab4933a351df2cc5c6d53cf141aff19c9ad484d918dc"
+      },
+      "blue": {
+        "name": "dao_treasury",
+        "layer": "Singleton Inner",
+        "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
+        "sourceLoc": 653,
+        "compileMs": 107.76,
+        "compiledBytes": 4660,
+        "byteCost": 55920000,
+        "atoms": 2040,
+        "pairs": 2039,
+        "maxDepth": 110,
+        "modHash": "1e8db1ab6dfb2cc735908205412901d5f2921ee6ee5f556d357e3290b658cc64"
+      },
+      "blueVsOpusBytes": -1496,
+      "blueVsOpusBytesPct": -24.3,
+      "blueVsRueBytes": -201,
+      "blueVsRueBytesPct": -4.13
+    },
+    {
+      "name": "dao_proposal",
+      "layer": "Singleton Inner",
+      "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
+      "opus": {
+        "name": "dao_proposal",
+        "layer": "Singleton Inner",
+        "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
+        "sourceLoc": 211,
+        "compileMs": 6745.8,
+        "compiledBytes": 4701,
+        "byteCost": 56412000,
+        "atoms": 1931,
+        "pairs": 1930,
+        "maxDepth": 101,
+        "modHash": "38ba8d8d96a4284cea2933b61479dfff3018413b6894b0110496780fbb1bef50"
+      },
+      "rue": {
+        "name": "dao_proposal",
+        "layer": "Singleton Inner",
+        "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
+        "sourceLoc": 493,
+        "compileMs": 2219.23,
+        "compiledBytes": 3755,
+        "byteCost": 45060000,
+        "atoms": 1671,
+        "pairs": 1670,
+        "maxDepth": 103,
+        "modHash": "28c6d92fd131c81c322bf3736f3c2c04b5f2646f90d7ac781146bb4d183b9a3f"
+      },
+      "blue": {
+        "name": "dao_proposal",
+        "layer": "Singleton Inner",
+        "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
+        "sourceLoc": 484,
+        "compileMs": 93.48,
+        "compiledBytes": 3648,
+        "byteCost": 43776000,
+        "atoms": 1487,
+        "pairs": 1486,
+        "maxDepth": 120,
+        "modHash": "73c38a69e156ca8a7812398b9c17b790b72a9aee0ffd7c7dc464357a61e73bc6"
+      },
+      "blueVsOpusBytes": -1053,
+      "blueVsOpusBytesPct": -22.4,
+      "blueVsRueBytes": -107,
+      "blueVsRueBytesPct": -2.85
+    },
+    {
+      "name": "dao_vote_lockup",
+      "layer": "CAT2 Inner",
+      "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
+      "opus": {
+        "name": "dao_vote_lockup",
+        "layer": "CAT2 Inner",
+        "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
+        "sourceLoc": 18,
+        "compileMs": 2450.7,
+        "compiledBytes": 1703,
+        "byteCost": 20436000,
+        "atoms": 716,
+        "pairs": 715,
+        "maxDepth": 62,
+        "modHash": "8f9c441a8b57b276059e4e354ec135b4cd70aaea225620537116ac125ae842a8"
+      },
+      "rue": {
+        "name": "dao_vote_lockup",
+        "layer": "CAT2 Inner",
+        "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
+        "sourceLoc": 66,
+        "compileMs": 1817.97,
+        "compiledBytes": 1457,
+        "byteCost": 17484000,
+        "atoms": 645,
+        "pairs": 644,
+        "maxDepth": 84,
+        "modHash": "68d4763ec36064c56d138739b52c98eb4d8f74f31fb13fe1abc767d2f791f2bd"
+      },
+      "blue": {
+        "name": "dao_vote_lockup",
+        "layer": "CAT2 Inner",
+        "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
+        "sourceLoc": 67,
+        "compileMs": 70.78,
+        "compiledBytes": 1534,
+        "byteCost": 18408000,
+        "atoms": 593,
+        "pairs": 592,
+        "maxDepth": 94,
+        "modHash": "c4ce139969451e2ec112f512a7206cc4078fe7160e8b31fbf0d3e254267b6d3d"
+      },
+      "blueVsOpusBytes": -169,
+      "blueVsOpusBytesPct": -9.92,
+      "blueVsRueBytes": 77,
+      "blueVsRueBytesPct": 5.28
+    },
+    {
+      "name": "dao_member_lockup",
+      "layer": "CAT2 Inner",
+      "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
+      "opus": {
+        "name": "dao_member_lockup",
+        "layer": "CAT2 Inner",
+        "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
+        "sourceLoc": 16,
+        "compileMs": 3713.55,
+        "compiledBytes": 1535,
+        "byteCost": 18420000,
+        "atoms": 635,
+        "pairs": 634,
+        "maxDepth": 62,
+        "modHash": "98ac7545fcc2f3677d98f025388aec4aa5b678e409dc90b2d0b28663993c3fb7"
+      },
+      "rue": {
+        "name": "dao_member_lockup",
+        "layer": "CAT2 Inner",
+        "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
+        "sourceLoc": 47,
+        "compileMs": 1377.19,
+        "compiledBytes": 1314,
+        "byteCost": 15768000,
+        "atoms": 581,
+        "pairs": 580,
+        "maxDepth": 81,
+        "modHash": "554af9dccb11b3e13a72f05b49f95de71f92b5b00bd692d56739b49d891ffb2e"
+      },
+      "blue": {
+        "name": "dao_member_lockup",
+        "layer": "CAT2 Inner",
+        "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
+        "sourceLoc": 48,
+        "compileMs": 49.01,
+        "compiledBytes": 1399,
+        "byteCost": 16788000,
+        "atoms": 534,
+        "pairs": 533,
+        "maxDepth": 94,
+        "modHash": "650be14e1d2200354ec0280abee5d58af8f416b222d1e11977f5da5124e8c3f1"
+      },
+      "blueVsOpusBytes": -136,
+      "blueVsOpusBytesPct": -8.86,
+      "blueVsRueBytes": 85,
+      "blueVsRueBytesPct": 6.47
+    },
+    {
+      "name": "dao_council",
+      "layer": "Singleton Inner",
+      "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
+      "opus": {
+        "name": "dao_council",
+        "layer": "Singleton Inner",
+        "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
+        "sourceLoc": 30,
+        "compileMs": 67.77,
+        "compiledBytes": 633,
+        "byteCost": 7596000,
+        "atoms": 292,
+        "pairs": 291,
+        "maxDepth": 48,
+        "modHash": "7c4c34a7346792a5beb926d1f02ae7fa276c98ea6497fd0ad1b32cfd3e33edb3"
+      },
+      "rue": {
+        "name": "dao_council",
+        "layer": "Singleton Inner",
+        "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
+        "sourceLoc": 64,
+        "compileMs": 1750.47,
+        "compiledBytes": 519,
+        "byteCost": 6228000,
+        "atoms": 260,
+        "pairs": 259,
+        "maxDepth": 51,
+        "modHash": "43aa5a9837716cf0ded2d3acecc101cfcfd549578a55e07fea0a551925f80590"
+      },
+      "blue": {
+        "name": "dao_council",
+        "layer": "Singleton Inner",
+        "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
+        "sourceLoc": 63,
+        "compileMs": 41.8,
+        "compiledBytes": 501,
+        "byteCost": 6012000,
+        "atoms": 251,
+        "pairs": 250,
+        "maxDepth": 60,
+        "modHash": "895244728e5591f24b992bbb3b24c0983a72d2023cf0d5f8765fd9a967abaf41"
+      },
+      "blueVsOpusBytes": -132,
+      "blueVsOpusBytesPct": -20.85,
+      "blueVsRueBytes": -18,
+      "blueVsRueBytesPct": -3.47
+    },
+    {
+      "name": "p2_dao_vault",
+      "layer": "Custody / Inner",
+      "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
+      "opus": {
+        "name": "p2_dao_vault",
+        "layer": "Custody / Inner",
+        "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
+        "sourceLoc": 46,
+        "compileMs": 2124.39,
+        "compiledBytes": 1210,
+        "byteCost": 14520000,
+        "atoms": 487,
+        "pairs": 486,
+        "maxDepth": 51,
+        "modHash": "eae1dff467b98157c74213386f612c18175368410f21c0489a59ee2f233a8aa1"
+      },
+      "rue": {
+        "name": "p2_dao_vault",
+        "layer": "Custody / Inner",
+        "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
+        "sourceLoc": 96,
+        "compileMs": 1704.81,
+        "compiledBytes": 1021,
+        "byteCost": 12252000,
+        "atoms": 433,
+        "pairs": 432,
+        "maxDepth": 59,
+        "modHash": "96600fdd7ca245d2b7f6c86efbfc66fe88b9adc4881a0e8d04cff589db4919af"
+      },
+      "blue": {
+        "name": "p2_dao_vault",
+        "layer": "Custody / Inner",
+        "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
+        "sourceLoc": 110,
+        "compileMs": 76.82,
+        "compiledBytes": 1055,
+        "byteCost": 12660000,
+        "atoms": 392,
+        "pairs": 391,
+        "maxDepth": 69,
+        "modHash": "6648cdb4f1d93d890e6bb5027b17f1ac2a91003f788a6a5f4ec1ea696eaff768"
+      },
+      "blueVsOpusBytes": -155,
+      "blueVsOpusBytesPct": -12.81,
+      "blueVsRueBytes": 34,
+      "blueVsRueBytesPct": 3.33
+    },
+    {
+      "name": "dao_vault_payout",
+      "layer": "Delegated Puzzle",
+      "description": "Anti-skimming deterministic payout & on-chain change calculation",
+      "opus": {
+        "name": "dao_vault_payout",
+        "layer": "Delegated Puzzle",
+        "description": "Anti-skimming deterministic payout & on-chain change calculation",
+        "sourceLoc": 25,
+        "compileMs": 287.9,
+        "compiledBytes": 417,
+        "byteCost": 5004000,
+        "atoms": 178,
+        "pairs": 177,
+        "maxDepth": 49,
+        "modHash": "cdc29022a3562282b449bf5ee8d966b9af687452ecac9cdee208842de13083c0"
+      },
+      "rue": {
+        "name": "dao_vault_payout",
+        "layer": "Delegated Puzzle",
+        "description": "Anti-skimming deterministic payout & on-chain change calculation",
+        "sourceLoc": 47,
+        "compileMs": 1431.98,
+        "compiledBytes": 288,
+        "byteCost": 3456000,
+        "atoms": 144,
+        "pairs": 143,
+        "maxDepth": 51,
+        "modHash": "1e88fa27b8b2b4c2957653171ac6aa0fbeccf377f35e286b8ace2f69c2a7455e"
+      },
+      "blue": {
+        "name": "dao_vault_payout",
+        "layer": "Delegated Puzzle",
+        "description": "Anti-skimming deterministic payout & on-chain change calculation",
+        "sourceLoc": 48,
+        "compileMs": 29.86,
+        "compiledBytes": 232,
+        "byteCost": 2784000,
+        "atoms": 116,
+        "pairs": 115,
+        "maxDepth": 39,
+        "modHash": "e97492b6d6827cba40999515349aea23174555ea2bfc8fb68bbb22c1f6c1ae09"
+      },
+      "blueVsOpusBytes": -185,
+      "blueVsOpusBytesPct": -44.36,
+      "blueVsRueBytes": -56,
+      "blueVsRueBytesPct": -19.44
+    },
+    {
+      "name": "dao_gov_tail",
+      "layer": "CAT2 TAIL",
+      "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
+      "opus": {
+        "name": "dao_gov_tail",
+        "layer": "CAT2 TAIL",
+        "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
+        "sourceLoc": 21,
+        "compileMs": 320.41,
+        "compiledBytes": 750,
+        "byteCost": 9000000,
+        "atoms": 260,
+        "pairs": 259,
+        "maxDepth": 46,
+        "modHash": "c84c61d9d49cf3c622b9de837930757a632ec29f560185455c9a5f187e84f074"
+      },
+      "rue": {
+        "name": "dao_gov_tail",
+        "layer": "CAT2 TAIL",
+        "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
+        "sourceLoc": 82,
+        "compileMs": 1604.48,
+        "compiledBytes": 568,
+        "byteCost": 6816000,
+        "atoms": 216,
+        "pairs": 215,
+        "maxDepth": 56,
+        "modHash": "faaf57e2949b673ebfed5280eed3c11b9517fcc175493ec6c6efe27eaf6afcc4"
+      },
+      "blue": {
+        "name": "dao_gov_tail",
+        "layer": "CAT2 TAIL",
+        "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
+        "sourceLoc": 61,
+        "compileMs": 27.29,
+        "compiledBytes": 653,
+        "byteCost": 7836000,
+        "atoms": 184,
+        "pairs": 183,
+        "maxDepth": 59,
+        "modHash": "e213a12cdafa82345895074db4d1949d293c1d2c39804e1cce697a6544cff7e4"
+      },
+      "blueVsOpusBytes": -97,
+      "blueVsOpusBytesPct": -12.93,
+      "blueVsRueBytes": 85,
+      "blueVsRueBytesPct": 14.96
+    },
+    {
+      "name": "dao_mint_eve",
+      "layer": "CAT2 Inner",
+      "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
+      "opus": {
+        "name": "dao_mint_eve",
+        "layer": "CAT2 Inner",
+        "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
+        "sourceLoc": 17,
+        "compileMs": 99.87,
+        "compiledBytes": 273,
+        "byteCost": 3276000,
+        "atoms": 122,
+        "pairs": 121,
+        "maxDepth": 34,
+        "modHash": "17ff95b91ff791a735eca2e6ba5642afc6124c241fe7563ccaa055269b961c03"
+      },
+      "rue": {
+        "name": "dao_mint_eve",
+        "layer": "CAT2 Inner",
+        "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
+        "sourceLoc": 43,
+        "compileMs": 1711.66,
+        "compiledBytes": 192,
+        "byteCost": 2304000,
+        "atoms": 96,
+        "pairs": 95,
+        "maxDepth": 39,
+        "modHash": "e745920ceeb98b7692c2689944d9230b3f919861466db4509caa7b3abf8e3b2c"
+      },
+      "blue": {
+        "name": "dao_mint_eve",
+        "layer": "CAT2 Inner",
+        "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
+        "sourceLoc": 39,
+        "compileMs": 33.43,
+        "compiledBytes": 166,
+        "byteCost": 1992000,
+        "atoms": 83,
+        "pairs": 82,
+        "maxDepth": 36,
+        "modHash": "2e1c7da056417012976fc47712af4f2fcd1534ca643d7e34d9b882ff2b9f944c"
+      },
+      "blueVsOpusBytes": -107,
+      "blueVsOpusBytesPct": -39.19,
+      "blueVsRueBytes": -26,
+      "blueVsRueBytesPct": -13.54
+    },
+    {
+      "name": "dao_allowance",
+      "layer": "Singleton Inner",
+      "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
+      "opus": {
+        "name": "dao_allowance",
+        "layer": "Singleton Inner",
+        "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
+        "sourceLoc": 97,
+        "compileMs": 2521.01,
+        "compiledBytes": 3091,
+        "byteCost": 37092000,
+        "atoms": 1209,
+        "pairs": 1208,
+        "maxDepth": 64,
+        "modHash": "3287563352b08e120f8b0bfd97136968269c5ef97a1d51ede0a6ec12517abb40"
+      },
+      "rue": {
+        "name": "dao_allowance",
+        "layer": "Singleton Inner",
+        "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
+        "sourceLoc": 262,
+        "compileMs": 1656.34,
+        "compiledBytes": 2461,
+        "byteCost": 29532000,
+        "atoms": 1028,
+        "pairs": 1027,
+        "maxDepth": 87,
+        "modHash": "6dd0fb9f29228d950accfda32740be5bc0540bbe1817bd6cb6966000d05e9bd6"
+      },
+      "blue": {
+        "name": "dao_allowance",
+        "layer": "Singleton Inner",
+        "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
+        "sourceLoc": 265,
+        "compileMs": 56.12,
+        "compiledBytes": 2587,
+        "byteCost": 31044000,
+        "atoms": 971,
+        "pairs": 970,
+        "maxDepth": 109,
+        "modHash": "93ea1df142c46fcd65d4c7a96850cc8decbefda62714324d5dec6fc6c9599e68"
+      },
+      "blueVsOpusBytes": -504,
+      "blueVsOpusBytesPct": -16.31,
+      "blueVsRueBytes": 126,
+      "blueVsRueBytesPct": 5.12
+    },
+    {
+      "name": "dao_registry",
+      "layer": "Singleton Inner",
+      "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
+      "opus": {
+        "name": "dao_registry",
+        "layer": "Singleton Inner",
+        "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
+        "sourceLoc": 134,
+        "compileMs": 1246.51,
+        "compiledBytes": 3899,
+        "byteCost": 46788000,
+        "atoms": 1690,
+        "pairs": 1689,
+        "maxDepth": 68,
+        "modHash": "802fe5eb21cee4bac7dc17a283ff5244519aea8168639aeabc6d3af080adc3f6"
+      },
+      "rue": {
+        "name": "dao_registry",
+        "layer": "Singleton Inner",
+        "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
+        "sourceLoc": 326,
+        "compileMs": 1423.2,
+        "compiledBytes": 3237,
+        "byteCost": 38844000,
+        "atoms": 1467,
+        "pairs": 1466,
+        "maxDepth": 108,
+        "modHash": "f49d1e206948c7cb6c9f5460648e0a3299efac995410b74e24b599738fe23131"
+      },
+      "blue": {
+        "name": "dao_registry",
+        "layer": "Singleton Inner",
+        "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
+        "sourceLoc": 357,
+        "compileMs": 92.31,
+        "compiledBytes": 3274,
+        "byteCost": 39288000,
+        "atoms": 1390,
+        "pairs": 1389,
+        "maxDepth": 104,
+        "modHash": "e4965fcbc13f02dba4ec82e9e1f5abd65ec92572e26537f3d079fc389c743d0f"
+      },
+      "blueVsOpusBytes": -625,
+      "blueVsOpusBytesPct": -16.03,
+      "blueVsRueBytes": 37,
+      "blueVsRueBytesPct": 1.14
+    },
+    {
+      "name": "dao_escrow",
+      "layer": "Custody / Inner",
+      "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
+      "opus": {
+        "name": "dao_escrow",
+        "layer": "Custody / Inner",
+        "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
+        "sourceLoc": 91,
+        "compileMs": 2316.89,
+        "compiledBytes": 2550,
+        "byteCost": 30600000,
+        "atoms": 1037,
+        "pairs": 1036,
+        "maxDepth": 61,
+        "modHash": "92309316675eba3908f77a863b5daf16fca995589e503614bd281df1cd062d74"
+      },
+      "rue": {
+        "name": "dao_escrow",
+        "layer": "Custody / Inner",
+        "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
+        "sourceLoc": 228,
+        "compileMs": 1319.7,
+        "compiledBytes": 2020,
+        "byteCost": 24240000,
+        "atoms": 896,
+        "pairs": 895,
+        "maxDepth": 72,
+        "modHash": "3fd2d32bc7d9dc6a17729ada301a1be62d0bcdd121661b698ae9776181e84c30"
+      },
+      "blue": {
+        "name": "dao_escrow",
+        "layer": "Custody / Inner",
+        "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
+        "sourceLoc": 235,
+        "compileMs": 117.29,
+        "compiledBytes": 2010,
+        "byteCost": 24120000,
+        "atoms": 818,
+        "pairs": 817,
+        "maxDepth": 83,
+        "modHash": "324396a4c4f14dd3667874291b7affbe0e583a9cfdf1d2823e97f82df8c93260"
+      },
+      "blueVsOpusBytes": -540,
+      "blueVsOpusBytesPct": -21.18,
+      "blueVsRueBytes": -10,
+      "blueVsRueBytesPct": -0.5
+    },
+    {
+      "name": "dao_shrincs_member",
+      "layer": "CHIP-0043 Member",
+      "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
+      "opus": {
+        "name": "dao_shrincs_member",
+        "layer": "CHIP-0043 Member",
+        "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
+        "sourceLoc": 10,
+        "compileMs": 898.26,
+        "compiledBytes": 4846,
+        "byteCost": 58152000,
+        "atoms": 2182,
+        "pairs": 2181,
+        "maxDepth": 85,
+        "modHash": "d74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144"
+      },
+      "rue": {
+        "name": "dao_shrincs_member",
+        "layer": "CHIP-0043 Member",
+        "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
+        "sourceLoc": 16,
+        "compileMs": 1375.2,
+        "compiledBytes": 3861,
+        "byteCost": 46332000,
+        "atoms": 1790,
+        "pairs": 1789,
+        "maxDepth": 103,
+        "modHash": "13bc482898ecc791b35701490d341add1a90dc64d6e208c82cd7e16d319e7787"
+      },
+      "blue": {
+        "name": "dao_shrincs_member",
+        "layer": "CHIP-0043 Member",
+        "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
+        "sourceLoc": 26,
+        "compileMs": 79.34,
+        "compiledBytes": 3829,
+        "byteCost": 45948000,
+        "atoms": 1773,
+        "pairs": 1772,
+        "maxDepth": 163,
+        "modHash": "d4186165e7da66ba7a60cb385bb30826587d48e89b4d2dfe9419e3abbb7ded82"
+      },
+      "blueVsOpusBytes": -1017,
+      "blueVsOpusBytesPct": -20.99,
+      "blueVsRueBytes": -32,
+      "blueVsRueBytesPct": -0.83
+    },
+    {
+      "name": "aether_mirror_slot",
+      "layer": "0-Mojo Slot Inner",
+      "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
+      "opus": {
+        "name": "aether_mirror_slot",
+        "layer": "0-Mojo Slot Inner",
+        "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
+        "sourceLoc": 45,
+        "compileMs": 536.42,
+        "compiledBytes": 1292,
+        "byteCost": 15504000,
+        "atoms": 529,
+        "pairs": 528,
+        "maxDepth": 56,
+        "modHash": "47bf9b7d832954982ac947d1c2439d2280cebf71bbfd5123fd4beb73fe37c5d1"
+      },
+      "rue": {
+        "name": "aether_mirror_slot",
+        "layer": "0-Mojo Slot Inner",
+        "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
+        "sourceLoc": 129,
+        "compileMs": 1490.22,
+        "compiledBytes": 1123,
+        "byteCost": 13476000,
+        "atoms": 469,
+        "pairs": 468,
+        "maxDepth": 62,
+        "modHash": "b1cca7d0a42e07a6df2c4defaf0d3c7d08d9da63f94863a05562d0003ff1917e"
+      },
+      "blue": {
+        "name": "aether_mirror_slot",
+        "layer": "0-Mojo Slot Inner",
+        "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
+        "sourceLoc": 110,
+        "compileMs": 32.35,
+        "compiledBytes": 1179,
+        "byteCost": 14148000,
+        "atoms": 448,
+        "pairs": 447,
+        "maxDepth": 56,
+        "modHash": "507256cfab1418b9fbca660eb31b702228262b0ade27c5e933da7f1eaab13c82"
+      },
+      "blueVsOpusBytes": -113,
+      "blueVsOpusBytesPct": -8.75,
+      "blueVsRueBytes": 56,
+      "blueVsRueBytesPct": 4.99
+    },
+    {
+      "name": "aether_registry_singleton",
+      "layer": "Singleton Inner",
+      "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
+      "opus": {
+        "name": "aether_registry_singleton",
+        "layer": "Singleton Inner",
+        "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
+        "sourceLoc": 160,
+        "compileMs": 13039.93,
+        "compiledBytes": 4407,
+        "byteCost": 52884000,
+        "atoms": 1825,
+        "pairs": 1824,
+        "maxDepth": 91,
+        "modHash": "5d868d6f7dade165afe1dd6ccb5ec06956af9d3dcef2685851abc81a1e1c730e"
+      },
+      "rue": {
+        "name": "aether_registry_singleton",
+        "layer": "Singleton Inner",
+        "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
+        "sourceLoc": 412,
+        "compileMs": 1625.33,
+        "compiledBytes": 3120,
+        "byteCost": 37440000,
+        "atoms": 1328,
+        "pairs": 1327,
+        "maxDepth": 113,
+        "modHash": "689f88f0d2fd684931865713028fa2556ba08ff237c1140becc62447d4632fe0"
+      },
+      "blue": {
+        "name": "aether_registry_singleton",
+        "layer": "Singleton Inner",
+        "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
+        "sourceLoc": 387,
+        "compileMs": 154.5,
+        "compiledBytes": 3398,
+        "byteCost": 40776000,
+        "atoms": 1324,
+        "pairs": 1323,
+        "maxDepth": 100,
+        "modHash": "ea820b54c2276d447d58baf74ad8022513ee32fb147c5277c1f8674ea6d851fa"
+      },
+      "blueVsOpusBytes": -1009,
+      "blueVsOpusBytesPct": -22.9,
+      "blueVsRueBytes": 278,
+      "blueVsRueBytesPct": 8.91
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "mint_eve_single",
+      "puzzle": "dao_mint_eve",
+      "title": "Mint Eve \u2014 Single Recipient Issuance",
+      "conditionCount": 2,
+      "opcodes": [
+        51,
+        51
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 4753,
+        "curriedBytes": 329,
+        "solutionBytes": 24,
+        "byteCost": 4236000,
+        "totalMempoolCost": 4240753,
+        "avgLatencyUs": 4.87,
+        "conditionCount": 2,
+        "opcodes": [
+          51,
+          51
+        ],
+        "outputTreeHash": "c7cd969ae2157a549d71306fc87cd79237adc64e3169a2824d4b44ec5b3d87f9"
+      },
+      "rue": {
+        "execCost": 3980,
+        "curriedBytes": 248,
+        "solutionBytes": 24,
+        "byteCost": 3264000,
+        "totalMempoolCost": 3267980,
+        "avgLatencyUs": 9.12,
+        "conditionCount": 2,
+        "opcodes": [
+          51,
+          51
+        ],
+        "outputTreeHash": "c7cd969ae2157a549d71306fc87cd79237adc64e3169a2824d4b44ec5b3d87f9"
+      },
+      "blue": {
+        "execCost": 3623,
+        "curriedBytes": 222,
+        "solutionBytes": 24,
+        "byteCost": 2952000,
+        "totalMempoolCost": 2955623,
+        "avgLatencyUs": 6.63,
+        "conditionCount": 2,
+        "opcodes": [
+          51,
+          51
+        ],
+        "outputTreeHash": "c7cd969ae2157a549d71306fc87cd79237adc64e3169a2824d4b44ec5b3d87f9"
+      },
+      "blueVsOpusExecPct": -23.77,
+      "blueVsRueExecPct": -8.97,
+      "blueVsOpusMempoolPct": -30.3,
+      "blueVsRueMempoolPct": -9.56
+    },
+    {
+      "id": "mint_eve_batch5",
+      "puzzle": "dao_mint_eve",
+      "title": "Mint Eve \u2014 5-Recipient Batch Issuance",
+      "conditionCount": 6,
+      "opcodes": [
+        51,
+        51,
+        51,
+        51,
+        51,
+        51
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 16824,
+        "curriedBytes": 659,
+        "solutionBytes": 24,
+        "byteCost": 8196000,
+        "totalMempoolCost": 8212824,
+        "avgLatencyUs": 9.73,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          51
+        ],
+        "outputTreeHash": "db31247ebca857863dca6add26d179f2efe8441931809da352174b15ba1970f6"
+      },
+      "rue": {
+        "execCost": 13251,
+        "curriedBytes": 578,
+        "solutionBytes": 24,
+        "byteCost": 7224000,
+        "totalMempoolCost": 7237251,
+        "avgLatencyUs": 18.02,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          51
+        ],
+        "outputTreeHash": "db31247ebca857863dca6add26d179f2efe8441931809da352174b15ba1970f6"
+      },
+      "blue": {
+        "execCost": 12155,
+        "curriedBytes": 552,
+        "solutionBytes": 24,
+        "byteCost": 6912000,
+        "totalMempoolCost": 6924155,
+        "avgLatencyUs": 8.53,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          51
+        ],
+        "outputTreeHash": "db31247ebca857863dca6add26d179f2efe8441931809da352174b15ba1970f6"
+      },
+      "blueVsOpusExecPct": -27.75,
+      "blueVsRueExecPct": -8.27,
+      "blueVsOpusMempoolPct": -15.69,
+      "blueVsRueMempoolPct": -4.33
+    },
+    {
+      "id": "vault_payout_single",
+      "puzzle": "dao_vault_payout",
+      "title": "Vault Payout \u2014 Single Grant Output + Vault Change",
+      "conditionCount": 3,
+      "opcodes": [
+        51,
+        51,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 10088,
+        "curriedBytes": 549,
+        "solutionBytes": 5,
+        "byteCost": 6648000,
+        "totalMempoolCost": 6658088,
+        "avgLatencyUs": 7.33,
+        "conditionCount": 3,
+        "opcodes": [
+          51,
+          51,
+          73
+        ],
+        "outputTreeHash": "2f9b6fdc913fc16956f1f472ed9678284228da0af629ba237eb113e754a34e9c"
+      },
+      "rue": {
+        "execCost": 7488,
+        "curriedBytes": 420,
+        "solutionBytes": 5,
+        "byteCost": 5100000,
+        "totalMempoolCost": 5107488,
+        "avgLatencyUs": 7.65,
+        "conditionCount": 3,
+        "opcodes": [
+          51,
+          51,
+          73
+        ],
+        "outputTreeHash": "2f9b6fdc913fc16956f1f472ed9678284228da0af629ba237eb113e754a34e9c"
+      },
+      "blue": {
+        "execCost": 5884,
+        "curriedBytes": 364,
+        "solutionBytes": 5,
+        "byteCost": 4428000,
+        "totalMempoolCost": 4433884,
+        "avgLatencyUs": 14.25,
+        "conditionCount": 3,
+        "opcodes": [
+          51,
+          51,
+          73
+        ],
+        "outputTreeHash": "e89ab0855aabcbfab8fe96128539d38a1d93b6c20808c45f0168174c589baab5"
+      },
+      "blueVsOpusExecPct": -41.67,
+      "blueVsRueExecPct": -21.42,
+      "blueVsOpusMempoolPct": -33.41,
+      "blueVsRueMempoolPct": -13.19
+    },
+    {
+      "id": "vault_payout_multi",
+      "puzzle": "dao_vault_payout",
+      "title": "Vault Payout \u2014 4-Recipient Split + Exact Change",
+      "conditionCount": 6,
+      "opcodes": [
+        51,
+        51,
+        51,
+        51,
+        51,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 20988,
+        "curriedBytes": 641,
+        "solutionBytes": 5,
+        "byteCost": 7752000,
+        "totalMempoolCost": 7772988,
+        "avgLatencyUs": 12.0,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          73
+        ],
+        "outputTreeHash": "0c633ed597abeebe87d6872c9c6b0ce0753cba2615f96f376ef50f42ea06e0fc"
+      },
+      "rue": {
+        "execCost": 16723,
+        "curriedBytes": 512,
+        "solutionBytes": 5,
+        "byteCost": 6204000,
+        "totalMempoolCost": 6220723,
+        "avgLatencyUs": 14.98,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          73
+        ],
+        "outputTreeHash": "0c633ed597abeebe87d6872c9c6b0ce0753cba2615f96f376ef50f42ea06e0fc"
+      },
+      "blue": {
+        "execCost": 15130,
+        "curriedBytes": 456,
+        "solutionBytes": 5,
+        "byteCost": 5532000,
+        "totalMempoolCost": 5547130,
+        "avgLatencyUs": 13.84,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          73
+        ],
+        "outputTreeHash": "27f610cc08e13f3ea8fbc50735549d5924ac48db97a510c91ec55e790a534af0"
+      },
+      "blueVsOpusExecPct": -27.91,
+      "blueVsRueExecPct": -9.53,
+      "blueVsOpusMempoolPct": -28.64,
+      "blueVsRueMempoolPct": -10.83
+    },
+    {
+      "id": "vault_treasury_spend",
+      "puzzle": "p2_dao_vault",
+      "title": "P2 DAO Vault \u2014 Action 1: Treasury-Authorized Spend (Mode 0x12)",
+      "conditionCount": 2,
+      "opcodes": [
+        51,
+        67
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 41345,
+        "curriedBytes": 1298,
+        "solutionBytes": 85,
+        "byteCost": 16596000,
+        "totalMempoolCost": 16637345,
+        "avgLatencyUs": 27.21,
+        "conditionCount": 2,
+        "opcodes": [
+          51,
+          67
+        ],
+        "outputTreeHash": "2d564d40f9d055aa523497238486f70ca5562a7b8a6b2d2614d860b515ae71d4"
+      },
+      "rue": {
+        "execCost": 41092,
+        "curriedBytes": 1109,
+        "solutionBytes": 85,
+        "byteCost": 14328000,
+        "totalMempoolCost": 14369092,
+        "avgLatencyUs": 30.5,
+        "conditionCount": 2,
+        "opcodes": [
+          51,
+          67
+        ],
+        "outputTreeHash": "2d564d40f9d055aa523497238486f70ca5562a7b8a6b2d2614d860b515ae71d4"
+      },
+      "blue": {
+        "execCost": 34573,
+        "curriedBytes": 1143,
+        "solutionBytes": 85,
+        "byteCost": 14736000,
+        "totalMempoolCost": 14770573,
+        "avgLatencyUs": 32.59,
+        "conditionCount": 2,
+        "opcodes": [
+          51,
+          67
+        ],
+        "outputTreeHash": "2d564d40f9d055aa523497238486f70ca5562a7b8a6b2d2614d860b515ae71d4"
+      },
+      "blueVsOpusExecPct": -16.38,
+      "blueVsRueExecPct": -15.86,
+      "blueVsOpusMempoolPct": -11.22,
+      "blueVsRueMempoolPct": 2.79
+    },
+    {
+      "id": "vault_absorb_lead",
+      "puzzle": "p2_dao_vault",
+      "title": "P2 DAO Vault \u2014 Action 2: Permissionless Absorb of 2 Sibling Coins",
+      "conditionCount": 5,
+      "opcodes": [
+        51,
+        66,
+        66,
+        72,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 32572,
+        "curriedBytes": 1298,
+        "solutionBytes": 125,
+        "byteCost": 17076000,
+        "totalMempoolCost": 17108572,
+        "avgLatencyUs": 29.67,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          66,
+          72,
+          73
+        ],
+        "outputTreeHash": "72323b9e95065bc7127fc4378ac1d55ce94bcaaee8178d0233e54b0b35b1b9b4"
+      },
+      "rue": {
+        "execCost": 32845,
+        "curriedBytes": 1109,
+        "solutionBytes": 125,
+        "byteCost": 14808000,
+        "totalMempoolCost": 14840845,
+        "avgLatencyUs": 31.64,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          66,
+          72,
+          73
+        ],
+        "outputTreeHash": "342989183d132fcb567dcfac94ce32ec048423a5ec7f0817867a115e5b0782b7"
+      },
+      "blue": {
+        "execCost": 26672,
+        "curriedBytes": 1143,
+        "solutionBytes": 125,
+        "byteCost": 15216000,
+        "totalMempoolCost": 15242672,
+        "avgLatencyUs": 27.12,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          66,
+          72,
+          73
+        ],
+        "outputTreeHash": "e86857f8cb620ee1b02d88fd7b64ede910d9c471a6e78f072f6e8e19c678b479"
+      },
+      "blueVsOpusExecPct": -18.11,
+      "blueVsRueExecPct": -18.79,
+      "blueVsOpusMempoolPct": -10.91,
+      "blueVsRueMempoolPct": 2.71
+    },
+    {
+      "id": "vault_absorbed_sibling",
+      "puzzle": "p2_dao_vault",
+      "title": "P2 DAO Vault \u2014 Action 3: Absorbed Sibling Coin Merge (Mode 0x17)",
+      "conditionCount": 2,
+      "opcodes": [
+        67,
+        72
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 3588,
+        "curriedBytes": 1298,
+        "solutionBytes": 39,
+        "byteCost": 16044000,
+        "totalMempoolCost": 16047588,
+        "avgLatencyUs": 10.76,
+        "conditionCount": 2,
+        "opcodes": [
+          67,
+          72
+        ],
+        "outputTreeHash": "cf5b9ba1abb90647c35480058970d9f3f087b710ac8c2c68cb2ef3fd8afffd5d"
+      },
+      "rue": {
+        "execCost": 3547,
+        "curriedBytes": 1109,
+        "solutionBytes": 39,
+        "byteCost": 13776000,
+        "totalMempoolCost": 13779547,
+        "avgLatencyUs": 8.44,
+        "conditionCount": 2,
+        "opcodes": [
+          67,
+          72
+        ],
+        "outputTreeHash": "cf5b9ba1abb90647c35480058970d9f3f087b710ac8c2c68cb2ef3fd8afffd5d"
+      },
+      "blue": {
+        "execCost": 2538,
+        "curriedBytes": 1143,
+        "solutionBytes": 39,
+        "byteCost": 14184000,
+        "totalMempoolCost": 14186538,
+        "avgLatencyUs": 10.36,
+        "conditionCount": 2,
+        "opcodes": [
+          67,
+          72
+        ],
+        "outputTreeHash": "cf5b9ba1abb90647c35480058970d9f3f087b710ac8c2c68cb2ef3fd8afffd5d"
+      },
+      "blueVsOpusExecPct": -29.26,
+      "blueVsRueExecPct": -28.45,
+      "blueVsOpusMempoolPct": -11.6,
+      "blueVsRueMempoolPct": 2.95
+    },
+    {
+      "id": "gov_tail_membership_mint",
+      "puzzle": "dao_gov_tail",
+      "title": "Gov TAIL \u2014 1p1v Membership Mint (Mode 0x1a Supply Verification)",
+      "conditionCount": 1,
+      "opcodes": [
+        67
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 26864,
+        "curriedBytes": 806,
+        "solutionBytes": 157,
+        "byteCost": 11556000,
+        "totalMempoolCost": 11582864,
+        "avgLatencyUs": 21.81,
+        "conditionCount": 1,
+        "opcodes": [
+          67
+        ],
+        "outputTreeHash": "c52ce75e50ad748218fa37df369c54d184e6898769ad812986cd688915c4033e"
+      },
+      "rue": {
+        "execCost": 27096,
+        "curriedBytes": 624,
+        "solutionBytes": 157,
+        "byteCost": 9372000,
+        "totalMempoolCost": 9399096,
+        "avgLatencyUs": 28.29,
+        "conditionCount": 1,
+        "opcodes": [
+          67
+        ],
+        "outputTreeHash": "c52ce75e50ad748218fa37df369c54d184e6898769ad812986cd688915c4033e"
+      },
+      "blue": {
+        "execCost": 17105,
+        "curriedBytes": 709,
+        "solutionBytes": 157,
+        "byteCost": 10392000,
+        "totalMempoolCost": 10409105,
+        "avgLatencyUs": 7.31,
+        "conditionCount": 1,
+        "opcodes": [
+          67
+        ],
+        "outputTreeHash": "c52ce75e50ad748218fa37df369c54d184e6898769ad812986cd688915c4033e"
+      },
+      "blueVsOpusExecPct": -36.33,
+      "blueVsRueExecPct": -36.87,
+      "blueVsOpusMempoolPct": -10.13,
+      "blueVsRueMempoolPct": 10.75
+    },
+    {
+      "id": "gov_tail_vault_eve_mint",
+      "puzzle": "dao_gov_tail",
+      "title": "Gov TAIL \u2014 Token Eve Mint with Vault Parent Fake-Eve Defense",
+      "conditionCount": 1,
+      "opcodes": [
+        67
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 28791,
+        "curriedBytes": 838,
+        "solutionBytes": 191,
+        "byteCost": 12348000,
+        "totalMempoolCost": 12376791,
+        "avgLatencyUs": 23.93,
+        "conditionCount": 1,
+        "opcodes": [
+          67
+        ],
+        "outputTreeHash": "7571b508645b93deb3f7bdcd4b114b34368b9e5df62472b6eb730b5531f6b224"
+      },
+      "rue": {
+        "execCost": 29023,
+        "curriedBytes": 656,
+        "solutionBytes": 191,
+        "byteCost": 10164000,
+        "totalMempoolCost": 10193023,
+        "avgLatencyUs": 13.25,
+        "conditionCount": 1,
+        "opcodes": [
+          67
+        ],
+        "outputTreeHash": "7571b508645b93deb3f7bdcd4b114b34368b9e5df62472b6eb730b5531f6b224"
+      },
+      "blue": {
+        "execCost": 19032,
+        "curriedBytes": 741,
+        "solutionBytes": 191,
+        "byteCost": 11184000,
+        "totalMempoolCost": 11203032,
+        "avgLatencyUs": 14.86,
+        "conditionCount": 1,
+        "opcodes": [
+          67
+        ],
+        "outputTreeHash": "7571b508645b93deb3f7bdcd4b114b34368b9e5df62472b6eb730b5531f6b224"
+      },
+      "blueVsOpusExecPct": -33.9,
+      "blueVsRueExecPct": -34.42,
+      "blueVsOpusMempoolPct": -9.48,
+      "blueVsRueMempoolPct": 9.91
+    },
+    {
+      "id": "vote_lockup_cast",
+      "puzzle": "dao_vote_lockup",
+      "title": "Vote Lockup \u2014 Action 1: Cast Token-Weighted Vote + Prune Expired Windows",
+      "conditionCount": 5,
+      "opcodes": [
+        50,
+        51,
+        66,
+        73,
+        83
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 100038,
+        "curriedBytes": 1901,
+        "solutionBytes": 87,
+        "byteCost": 23856000,
+        "totalMempoolCost": 23956038,
+        "avgLatencyUs": 59.29,
+        "conditionCount": 5,
+        "opcodes": [
+          50,
+          51,
+          66,
+          73,
+          83
+        ],
+        "outputTreeHash": "b1f2d4e1ba289d4333b787ea1518dba1eda4f45d8ab4a3b2b9e46b3bd4b7da99"
+      },
+      "rue": {
+        "execCost": 99892,
+        "curriedBytes": 1655,
+        "solutionBytes": 87,
+        "byteCost": 20904000,
+        "totalMempoolCost": 21003892,
+        "avgLatencyUs": 51.54,
+        "conditionCount": 5,
+        "opcodes": [
+          50,
+          51,
+          66,
+          73,
+          83
+        ],
+        "outputTreeHash": "fb919e69c4a8055ff6ecf31a03c4478b73df55b634340fee31e7ecb5c78692e3"
+      },
+      "blue": {
+        "execCost": 84949,
+        "curriedBytes": 1732,
+        "solutionBytes": 87,
+        "byteCost": 21828000,
+        "totalMempoolCost": 21912949,
+        "avgLatencyUs": 49.32,
+        "conditionCount": 5,
+        "opcodes": [
+          50,
+          51,
+          66,
+          73,
+          83
+        ],
+        "outputTreeHash": "78a046af0ed11b3204fe73b64e6071ad6327e98566c974c8ebe36aaecb937686"
+      },
+      "blueVsOpusExecPct": -15.08,
+      "blueVsRueExecPct": -14.96,
+      "blueVsOpusMempoolPct": -8.53,
+      "blueVsRueMempoolPct": 4.33
+    },
+    {
+      "id": "vote_lockup_exit",
+      "puzzle": "dao_vote_lockup",
+      "title": "Vote Lockup \u2014 Action 2: Timelocked Exit After All Voting Windows Close",
+      "conditionCount": 3,
+      "opcodes": [
+        50,
+        51,
+        83
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 25372,
+        "curriedBytes": 1901,
+        "solutionBytes": 51,
+        "byteCost": 23424000,
+        "totalMempoolCost": 23449372,
+        "avgLatencyUs": 37.68,
+        "conditionCount": 3,
+        "opcodes": [
+          50,
+          51,
+          83
+        ],
+        "outputTreeHash": "4f38c8fcab17c14b6472367d1afc4afef4cf8aea24c7ab1d5cdde7743ee1644a"
+      },
+      "rue": {
+        "execCost": 23785,
+        "curriedBytes": 1655,
+        "solutionBytes": 51,
+        "byteCost": 20472000,
+        "totalMempoolCost": 20495785,
+        "avgLatencyUs": 22.24,
+        "conditionCount": 3,
+        "opcodes": [
+          50,
+          51,
+          83
+        ],
+        "outputTreeHash": "4f38c8fcab17c14b6472367d1afc4afef4cf8aea24c7ab1d5cdde7743ee1644a"
+      },
+      "blue": {
+        "execCost": 23096,
+        "curriedBytes": 1732,
+        "solutionBytes": 51,
+        "byteCost": 21396000,
+        "totalMempoolCost": 21419096,
+        "avgLatencyUs": 37.62,
+        "conditionCount": 3,
+        "opcodes": [
+          50,
+          51,
+          83
+        ],
+        "outputTreeHash": "4f38c8fcab17c14b6472367d1afc4afef4cf8aea24c7ab1d5cdde7743ee1644a"
+      },
+      "blueVsOpusExecPct": -8.97,
+      "blueVsRueExecPct": -2.9,
+      "blueVsOpusMempoolPct": -8.66,
+      "blueVsRueMempoolPct": 4.5
+    },
+    {
+      "id": "member_lockup_vote",
+      "puzzle": "dao_member_lockup",
+      "title": "Member Lockup \u2014 Action 1: Cast Soulbound 1-Person-1-Vote Ballot (Mode 0x3a)",
+      "conditionCount": 5,
+      "opcodes": [
+        50,
+        51,
+        66,
+        73,
+        83
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 87923,
+        "curriedBytes": 1657,
+        "solutionBytes": 85,
+        "byteCost": 20904000,
+        "totalMempoolCost": 20991923,
+        "avgLatencyUs": 38.11,
+        "conditionCount": 5,
+        "opcodes": [
+          50,
+          51,
+          66,
+          73,
+          83
+        ],
+        "outputTreeHash": "36deee7403655692025482ff81236e28e94c5116d8cece7c1fc85f6dcc91db87"
+      },
+      "rue": {
+        "execCost": 88899,
+        "curriedBytes": 1436,
+        "solutionBytes": 85,
+        "byteCost": 18252000,
+        "totalMempoolCost": 18340899,
+        "avgLatencyUs": 37.16,
+        "conditionCount": 5,
+        "opcodes": [
+          50,
+          51,
+          66,
+          73,
+          83
+        ],
+        "outputTreeHash": "b928ccaac97215e4c325a955b0121463024a7ce2120449bd86b36297da9c5378"
+      },
+      "blue": {
+        "execCost": 73741,
+        "curriedBytes": 1521,
+        "solutionBytes": 85,
+        "byteCost": 19272000,
+        "totalMempoolCost": 19345741,
+        "avgLatencyUs": 35.01,
+        "conditionCount": 5,
+        "opcodes": [
+          50,
+          51,
+          66,
+          73,
+          83
+        ],
+        "outputTreeHash": "ee7c401e772922b1be4af426eb687c6540724d58f43f22bbdda9ee4e3e49907f"
+      },
+      "blueVsOpusExecPct": -16.13,
+      "blueVsRueExecPct": -17.05,
+      "blueVsOpusMempoolPct": -7.84,
+      "blueVsRueMempoolPct": 5.48
+    },
+    {
+      "id": "member_lockup_revoke",
+      "puzzle": "dao_member_lockup",
+      "title": "Member Lockup \u2014 Action 2: Key Revocation Melt via CAT2 TAIL Magic (-113)",
+      "conditionCount": 1,
+      "opcodes": [
+        51
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 2133,
+        "curriedBytes": 1657,
+        "solutionBytes": 33,
+        "byteCost": 20280000,
+        "totalMempoolCost": 20282133,
+        "avgLatencyUs": 14.03,
+        "conditionCount": 1,
+        "opcodes": [
+          51
+        ],
+        "outputTreeHash": "c2ca1cce96e76652b34b1414d1fe908954238899b98e55967e441ea6588d7bd8"
+      },
+      "rue": {
+        "execCost": 2718,
+        "curriedBytes": 1436,
+        "solutionBytes": 33,
+        "byteCost": 17628000,
+        "totalMempoolCost": 17630718,
+        "avgLatencyUs": 10.17,
+        "conditionCount": 1,
+        "opcodes": [
+          51
+        ],
+        "outputTreeHash": "c2ca1cce96e76652b34b1414d1fe908954238899b98e55967e441ea6588d7bd8"
+      },
+      "blue": {
+        "execCost": 2133,
+        "curriedBytes": 1521,
+        "solutionBytes": 33,
+        "byteCost": 18648000,
+        "totalMempoolCost": 18650133,
+        "avgLatencyUs": 11.63,
+        "conditionCount": 1,
+        "opcodes": [
+          51
+        ],
+        "outputTreeHash": "c2ca1cce96e76652b34b1414d1fe908954238899b98e55967e441ea6588d7bd8"
+      },
+      "blueVsOpusExecPct": 0.0,
+      "blueVsRueExecPct": -21.52,
+      "blueVsOpusMempoolPct": -8.05,
+      "blueVsRueMempoolPct": 5.78
+    },
+    {
+      "id": "council_1of1",
+      "puzzle": "dao_council",
+      "title": "DAO Council \u2014 1-of-1 Merkle Member Spend",
+      "conditionCount": 2,
+      "opcodes": [
+        1,
+        51
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 38795,
+        "curriedBytes": 689,
+        "solutionBytes": 67,
+        "byteCost": 9072000,
+        "totalMempoolCost": 9110795,
+        "avgLatencyUs": 20.91,
+        "conditionCount": 2,
+        "opcodes": [
+          1,
+          51
+        ],
+        "outputTreeHash": "e21b06d30db5eb1e633210c025589cc5144c0d36d71a11c6b65aa4b49d9fe123"
+      },
+      "rue": {
+        "execCost": 36662,
+        "curriedBytes": 575,
+        "solutionBytes": 67,
+        "byteCost": 7704000,
+        "totalMempoolCost": 7740662,
+        "avgLatencyUs": 21.49,
+        "conditionCount": 2,
+        "opcodes": [
+          1,
+          51
+        ],
+        "outputTreeHash": "e21b06d30db5eb1e633210c025589cc5144c0d36d71a11c6b65aa4b49d9fe123"
+      },
+      "blue": {
+        "execCost": 36293,
+        "curriedBytes": 557,
+        "solutionBytes": 67,
+        "byteCost": 7488000,
+        "totalMempoolCost": 7524293,
+        "avgLatencyUs": 21.47,
+        "conditionCount": 2,
+        "opcodes": [
+          1,
+          51
+        ],
+        "outputTreeHash": "e21b06d30db5eb1e633210c025589cc5144c0d36d71a11c6b65aa4b49d9fe123"
+      },
+      "blueVsOpusExecPct": -6.45,
+      "blueVsRueExecPct": -1.01,
+      "blueVsOpusMempoolPct": -17.41,
+      "blueVsRueMempoolPct": -2.8
+    },
+    {
+      "id": "council_2of2_merkle",
+      "puzzle": "dao_council",
+      "title": "DAO Council \u2014 2-of-2 Binary Merkle Tree Multisig Spend",
+      "conditionCount": 3,
+      "opcodes": [
+        1,
+        1,
+        51
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 60766,
+        "curriedBytes": 689,
+        "solutionBytes": 87,
+        "byteCost": 9312000,
+        "totalMempoolCost": 9372766,
+        "avgLatencyUs": 41.81,
+        "conditionCount": 3,
+        "opcodes": [
+          1,
+          1,
+          51
+        ],
+        "outputTreeHash": "b4ea63110891404acb0548b0a40b99c2271fe36d87d5ed55477adf5373e16a26"
+      },
+      "rue": {
+        "execCost": 57389,
+        "curriedBytes": 575,
+        "solutionBytes": 87,
+        "byteCost": 7944000,
+        "totalMempoolCost": 8001389,
+        "avgLatencyUs": 22.49,
+        "conditionCount": 3,
+        "opcodes": [
+          1,
+          1,
+          51
+        ],
+        "outputTreeHash": "b4ea63110891404acb0548b0a40b99c2271fe36d87d5ed55477adf5373e16a26"
+      },
+      "blue": {
+        "execCost": 56301,
+        "curriedBytes": 557,
+        "solutionBytes": 87,
+        "byteCost": 7728000,
+        "totalMempoolCost": 7784301,
+        "avgLatencyUs": 30.45,
+        "conditionCount": 3,
+        "opcodes": [
+          1,
+          1,
+          51
+        ],
+        "outputTreeHash": "b4ea63110891404acb0548b0a40b99c2271fe36d87d5ed55477adf5373e16a26"
+      },
+      "blueVsOpusExecPct": -7.35,
+      "blueVsRueExecPct": -1.9,
+      "blueVsOpusMempoolPct": -16.95,
+      "blueVsRueMempoolPct": -2.71
+    },
+    {
+      "id": "allowance_xch_payout",
+      "puzzle": "dao_allowance",
+      "title": "DAO Allowance \u2014 XCH Council Payout Within Epoch Cap",
+      "conditionCount": 5,
+      "opcodes": [
+        51,
+        66,
+        67,
+        73,
+        85
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 210594,
+        "curriedBytes": 3363,
+        "solutionBytes": 117,
+        "byteCost": 41760000,
+        "totalMempoolCost": 41970594,
+        "avgLatencyUs": 118.12,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          85
+        ],
+        "outputTreeHash": "120072e14b97074827385550356230fbe8a6d1a9e56af1a19df98ddb673bd40c"
+      },
+      "rue": {
+        "execCost": 205567,
+        "curriedBytes": 2733,
+        "solutionBytes": 117,
+        "byteCost": 34200000,
+        "totalMempoolCost": 34405567,
+        "avgLatencyUs": 86.65,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          85
+        ],
+        "outputTreeHash": "caa85bbe8f587242c1863a6237099cd2ede1a0fbe3770ea85a5b6522fe5b057a"
+      },
+      "blue": {
+        "execCost": 180317,
+        "curriedBytes": 2859,
+        "solutionBytes": 117,
+        "byteCost": 35712000,
+        "totalMempoolCost": 35892317,
+        "avgLatencyUs": 98.28,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          85
+        ],
+        "outputTreeHash": "efa862472a789099f0b6b311cde0dde618d72f1195e7cdd7d01aadded0cd8575"
+      },
+      "blueVsOpusExecPct": -14.38,
+      "blueVsRueExecPct": -12.28,
+      "blueVsOpusMempoolPct": -14.48,
+      "blueVsRueMempoolPct": 4.32
+    },
+    {
+      "id": "allowance_epoch_roll",
+      "puzzle": "dao_allowance",
+      "title": "DAO Allowance \u2014 CAT2 Payout with CHIP-0014 Epoch Roll Reset",
+      "conditionCount": 7,
+      "opcodes": [
+        51,
+        66,
+        67,
+        73,
+        81,
+        85,
+        85
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 242095,
+        "curriedBytes": 3365,
+        "solutionBytes": 152,
+        "byteCost": 42204000,
+        "totalMempoolCost": 42446095,
+        "avgLatencyUs": 102.41,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          81,
+          85,
+          85
+        ],
+        "outputTreeHash": "f28f2a4d5f80405073407974448430adcc6087c3a9de02e0ea6d93268f34854a"
+      },
+      "rue": {
+        "execCost": 238042,
+        "curriedBytes": 2735,
+        "solutionBytes": 152,
+        "byteCost": 34644000,
+        "totalMempoolCost": 34882042,
+        "avgLatencyUs": 122.02,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          81,
+          85,
+          85
+        ],
+        "outputTreeHash": "d31cc046f2f18462a2676f8d5aebe815a18e7371f9c82f518318e28ae4eb93b8"
+      },
+      "blue": {
+        "execCost": 205513,
+        "curriedBytes": 2861,
+        "solutionBytes": 152,
+        "byteCost": 36156000,
+        "totalMempoolCost": 36361513,
+        "avgLatencyUs": 91.84,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          81,
+          85,
+          85
+        ],
+        "outputTreeHash": "893ca382e43e628269181c3af22d1fc63ef4328e9d558c7ab791d3af8dc0f5aa"
+      },
+      "blueVsOpusExecPct": -15.11,
+      "blueVsRueExecPct": -13.67,
+      "blueVsOpusMempoolPct": -14.33,
+      "blueVsRueMempoolPct": 4.24
+    },
+    {
+      "id": "escrow_time_release",
+      "puzzle": "dao_escrow",
+      "title": "DAO Escrow \u2014 Action 1: Time-Locked Tranche Release",
+      "conditionCount": 5,
+      "opcodes": [
+        51,
+        51,
+        73,
+        81,
+        85
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 104134,
+        "curriedBytes": 2791,
+        "solutionBytes": 9,
+        "byteCost": 33600000,
+        "totalMempoolCost": 33704134,
+        "avgLatencyUs": 76.31,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          51,
+          73,
+          81,
+          85
+        ],
+        "outputTreeHash": "360b85b54b83eeb26436e3951d352b5cbb925c150acc99f56c90fc87f92edef8"
+      },
+      "rue": {
+        "execCost": 95915,
+        "curriedBytes": 2261,
+        "solutionBytes": 9,
+        "byteCost": 27240000,
+        "totalMempoolCost": 27335915,
+        "avgLatencyUs": 53.66,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          51,
+          73,
+          81,
+          85
+        ],
+        "outputTreeHash": "4bb2e37fbf06126a434507830e9b5805c1f6859ab0eaaf2ba738def531d6c538"
+      },
+      "blue": {
+        "execCost": 87518,
+        "curriedBytes": 2251,
+        "solutionBytes": 9,
+        "byteCost": 27120000,
+        "totalMempoolCost": 27207518,
+        "avgLatencyUs": 69.84,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          51,
+          73,
+          81,
+          85
+        ],
+        "outputTreeHash": "9cc14a49c524bef8ae750fd4d0ec2aa08fd08cfdaacb8a791df09230f3c4fdce"
+      },
+      "blueVsOpusExecPct": -15.96,
+      "blueVsRueExecPct": -8.75,
+      "blueVsOpusMempoolPct": -19.28,
+      "blueVsRueMempoolPct": -0.47
+    },
+    {
+      "id": "escrow_milestone_release",
+      "puzzle": "dao_escrow",
+      "title": "DAO Escrow \u2014 Action 1: Milestone-Approved Tranche Release + Parent Check",
+      "conditionCount": 7,
+      "opcodes": [
+        51,
+        67,
+        71,
+        72,
+        73,
+        81,
+        85
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 67442,
+        "curriedBytes": 2791,
+        "solutionBytes": 147,
+        "byteCost": 35256000,
+        "totalMempoolCost": 35323442,
+        "avgLatencyUs": 81.4,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          67,
+          71,
+          72,
+          73,
+          81,
+          85
+        ],
+        "outputTreeHash": "f128fa9a22ea0a2a5dea20b9f5cee8e8fcefe670803475a30b13bd280e7b722f"
+      },
+      "rue": {
+        "execCost": 62136,
+        "curriedBytes": 2261,
+        "solutionBytes": 147,
+        "byteCost": 28896000,
+        "totalMempoolCost": 28958136,
+        "avgLatencyUs": 52.75,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          67,
+          71,
+          72,
+          73,
+          81,
+          85
+        ],
+        "outputTreeHash": "f128fa9a22ea0a2a5dea20b9f5cee8e8fcefe670803475a30b13bd280e7b722f"
+      },
+      "blue": {
+        "execCost": 53354,
+        "curriedBytes": 2251,
+        "solutionBytes": 147,
+        "byteCost": 28776000,
+        "totalMempoolCost": 28829354,
+        "avgLatencyUs": 24.66,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          67,
+          71,
+          72,
+          73,
+          81,
+          85
+        ],
+        "outputTreeHash": "f128fa9a22ea0a2a5dea20b9f5cee8e8fcefe670803475a30b13bd280e7b722f"
+      },
+      "blueVsOpusExecPct": -20.89,
+      "blueVsRueExecPct": -14.13,
+      "blueVsOpusMempoolPct": -18.38,
+      "blueVsRueMempoolPct": -0.44
+    },
+    {
+      "id": "escrow_clawback_cancel",
+      "puzzle": "dao_escrow",
+      "title": "DAO Escrow \u2014 Action 2: Treasury Clawback Cancel (Mode 0x12)",
+      "conditionCount": 3,
+      "opcodes": [
+        51,
+        67,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 52169,
+        "curriedBytes": 2791,
+        "solutionBytes": 45,
+        "byteCost": 34032000,
+        "totalMempoolCost": 34084169,
+        "avgLatencyUs": 34.4,
+        "conditionCount": 3,
+        "opcodes": [
+          51,
+          67,
+          73
+        ],
+        "outputTreeHash": "2961f5dc19808a66e728a80ff7d6054c4f261ca0a0b47d2d68a64f65dd341500"
+      },
+      "rue": {
+        "execCost": 48171,
+        "curriedBytes": 2261,
+        "solutionBytes": 45,
+        "byteCost": 27672000,
+        "totalMempoolCost": 27720171,
+        "avgLatencyUs": 36.42,
+        "conditionCount": 3,
+        "opcodes": [
+          51,
+          67,
+          73
+        ],
+        "outputTreeHash": "2961f5dc19808a66e728a80ff7d6054c4f261ca0a0b47d2d68a64f65dd341500"
+      },
+      "blue": {
+        "execCost": 41541,
+        "curriedBytes": 2251,
+        "solutionBytes": 45,
+        "byteCost": 27552000,
+        "totalMempoolCost": 27593541,
+        "avgLatencyUs": 26.75,
+        "conditionCount": 3,
+        "opcodes": [
+          51,
+          67,
+          73
+        ],
+        "outputTreeHash": "2961f5dc19808a66e728a80ff7d6054c4f261ca0a0b47d2d68a64f65dd341500"
+      },
+      "blueVsOpusExecPct": -20.37,
+      "blueVsRueExecPct": -13.76,
+      "blueVsOpusMempoolPct": -19.04,
+      "blueVsRueMempoolPct": -0.46
+    },
+    {
+      "id": "registry_enroll_imt",
+      "puzzle": "dao_registry",
+      "title": "DAO Registry \u2014 Depth-32 IMT Member Enrollment + Issuer Attestation",
+      "conditionCount": 5,
+      "opcodes": [
+        49,
+        51,
+        66,
+        67,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 884431,
+        "curriedBytes": 4193,
+        "solutionBytes": 2349,
+        "byteCost": 78504000,
+        "totalMempoolCost": 79388431,
+        "avgLatencyUs": 434.86,
+        "conditionCount": 5,
+        "opcodes": [
+          49,
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "483ec085f3377235bb67c6b4d23f1affac99107cbc30a069f811536447088c3b"
+      },
+      "rue": {
+        "execCost": 857739,
+        "curriedBytes": 3531,
+        "solutionBytes": 2349,
+        "byteCost": 70560000,
+        "totalMempoolCost": 71417739,
+        "avgLatencyUs": 403.35,
+        "conditionCount": 5,
+        "opcodes": [
+          49,
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "a082c7f4287bac9d92b866df8d3c071bbeac71a5596b69e713d0400ed8e9bc89"
+      },
+      "blue": {
+        "execCost": 825390,
+        "curriedBytes": 3568,
+        "solutionBytes": 2349,
+        "byteCost": 71004000,
+        "totalMempoolCost": 71829390,
+        "avgLatencyUs": 431.81,
+        "conditionCount": 5,
+        "opcodes": [
+          49,
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "4eddb555a65476c350383f6ede8b9dbfdedcf8c07b0d66f64c5fc9f800b101eb"
+      },
+      "blueVsOpusExecPct": -6.68,
+      "blueVsRueExecPct": -3.77,
+      "blueVsOpusMempoolPct": -9.52,
+      "blueVsRueMempoolPct": 0.58
+    },
+    {
+      "id": "registry_revoke_imt",
+      "puzzle": "dao_registry",
+      "title": "DAO Registry \u2014 Depth-32 IMT Member Key Revocation & Supply -1 Melt",
+      "conditionCount": 4,
+      "opcodes": [
+        51,
+        66,
+        67,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 533786,
+        "curriedBytes": 4193,
+        "solutionBytes": 1289,
+        "byteCost": 65784000,
+        "totalMempoolCost": 66317786,
+        "avgLatencyUs": 240.17,
+        "conditionCount": 4,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "ec1f607344c0878d0e32923e4bf1fee0adf7bfbf418659d4dbf6f6acf0d74356"
+      },
+      "rue": {
+        "execCost": 519949,
+        "curriedBytes": 3531,
+        "solutionBytes": 1289,
+        "byteCost": 57840000,
+        "totalMempoolCost": 58359949,
+        "avgLatencyUs": 244.24,
+        "conditionCount": 4,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "8fa81f4eadbad21bf8cee525fe422ea0f6efcd94abeb825a9740dda8bc6d0117"
+      },
+      "blue": {
+        "execCost": 491385,
+        "curriedBytes": 3568,
+        "solutionBytes": 1289,
+        "byteCost": 58284000,
+        "totalMempoolCost": 58775385,
+        "avgLatencyUs": 292.99,
+        "conditionCount": 4,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "9ccf016c15623c86bb156b889b89572000da4e44b363501c0bae13c87d4071d1"
+      },
+      "blueVsOpusExecPct": -7.94,
+      "blueVsRueExecPct": -5.49,
+      "blueVsOpusMempoolPct": -11.37,
+      "blueVsRueMempoolPct": 0.71
+    },
+    {
+      "id": "registry_reenroll_imt",
+      "puzzle": "dao_registry",
+      "title": "DAO Registry \u2014 Depth-32 IMT Key Rotation (Reenroll Preserving Votes Hash)",
+      "conditionCount": 5,
+      "opcodes": [
+        49,
+        51,
+        66,
+        67,
+        73
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 569590,
+        "curriedBytes": 4193,
+        "solutionBytes": 1289,
+        "byteCost": 65784000,
+        "totalMempoolCost": 66353590,
+        "avgLatencyUs": 280.8,
+        "conditionCount": 5,
+        "opcodes": [
+          49,
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "5a68d295827b921c5d51c1e4cf72eaf9d16db8ec95f7880e76841ac7ec0445ac"
+      },
+      "rue": {
+        "execCost": 555260,
+        "curriedBytes": 3531,
+        "solutionBytes": 1289,
+        "byteCost": 57840000,
+        "totalMempoolCost": 58395260,
+        "avgLatencyUs": 315.61,
+        "conditionCount": 5,
+        "opcodes": [
+          49,
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "c9ec826139672230eaae549fe4e5629b4555c1f027f516523e6f48f54ab1feb3"
+      },
+      "blue": {
+        "execCost": 523364,
+        "curriedBytes": 3568,
+        "solutionBytes": 1289,
+        "byteCost": 58284000,
+        "totalMempoolCost": 58807364,
+        "avgLatencyUs": 308.97,
+        "conditionCount": 5,
+        "opcodes": [
+          49,
+          51,
+          66,
+          67,
+          73
+        ],
+        "outputTreeHash": "7d6e0f5142091f760752823da638f59713a24d3d17f5309555a6374affee826b"
+      },
+      "blueVsOpusExecPct": -8.12,
+      "blueVsRueExecPct": -5.74,
+      "blueVsOpusMempoolPct": -11.37,
+      "blueVsRueMempoolPct": 0.71
+    },
+    {
+      "id": "proposal_eve_vote_tally",
+      "puzzle": "dao_proposal",
+      "title": "DAO Proposal \u2014 Action 1: Eve Lineage Proof + Tally 3 Vote Records",
+      "conditionCount": 9,
+      "opcodes": [
+        51,
+        67,
+        67,
+        67,
+        71,
+        73,
+        75,
+        83,
+        87
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 365610,
+        "curriedBytes": 5123,
+        "solutionBytes": 381,
+        "byteCost": 66048000,
+        "totalMempoolCost": 66413610,
+        "avgLatencyUs": 217.13,
+        "conditionCount": 9,
+        "opcodes": [
+          51,
+          67,
+          67,
+          67,
+          71,
+          73,
+          75,
+          83,
+          87
+        ],
+        "outputTreeHash": "d237a6763f8b4047e49ddf15745c0e1485a0607ef5337d51549a1a1fde322476"
+      },
+      "rue": {
+        "execCost": 366743,
+        "curriedBytes": 4177,
+        "solutionBytes": 381,
+        "byteCost": 54696000,
+        "totalMempoolCost": 55062743,
+        "avgLatencyUs": 222.02,
+        "conditionCount": 9,
+        "opcodes": [
+          51,
+          67,
+          67,
+          67,
+          71,
+          73,
+          75,
+          83,
+          87
+        ],
+        "outputTreeHash": "fe1a65f50555855204d4b36d219c7afef2c1951174fa1aefae6509ce7ee35945"
+      },
+      "blue": {
+        "execCost": 301289,
+        "curriedBytes": 4070,
+        "solutionBytes": 381,
+        "byteCost": 53412000,
+        "totalMempoolCost": 53713289,
+        "avgLatencyUs": 127.51,
+        "conditionCount": 9,
+        "opcodes": [
+          51,
+          67,
+          67,
+          67,
+          71,
+          73,
+          75,
+          83,
+          87
+        ],
+        "outputTreeHash": "3a4f311ad1c45e857d67c2835fb0ee0fd28ea45508c5f80d9fe9c5cb4aca1089"
+      },
+      "blueVsOpusExecPct": -17.59,
+      "blueVsRueExecPct": -17.85,
+      "blueVsOpusMempoolPct": -19.12,
+      "blueVsRueMempoolPct": -2.45
+    },
+    {
+      "id": "proposal_finalize_queue",
+      "puzzle": "dao_proposal",
+      "title": "DAO Proposal \u2014 Action 2: Step Lineage Proof + Finalize Passing Proposal to QUEUED",
+      "conditionCount": 5,
+      "opcodes": [
+        51,
+        71,
+        73,
+        83,
+        87
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 248642,
+        "curriedBytes": 5125,
+        "solutionBytes": 49,
+        "byteCost": 62088000,
+        "totalMempoolCost": 62336642,
+        "avgLatencyUs": 116.5,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          71,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "a96300b1e150aba2ee919ff6f532b49e36d95e0b22672b2e565d053c7932faf8"
+      },
+      "rue": {
+        "execCost": 248034,
+        "curriedBytes": 4179,
+        "solutionBytes": 49,
+        "byteCost": 50736000,
+        "totalMempoolCost": 50984034,
+        "avgLatencyUs": 163.12,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          71,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "6be08aad6474d359aaa88c217fb27bac2cd9ff5c109181deb494fd83813538a6"
+      },
+      "blue": {
+        "execCost": 203813,
+        "curriedBytes": 4072,
+        "solutionBytes": 49,
+        "byteCost": 49452000,
+        "totalMempoolCost": 49655813,
+        "avgLatencyUs": 80.67,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          71,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "3e05269ea2041b61d9ecb4b8248e5bd7e87d070ab3c81036d8a69678fbee8043"
+      },
+      "blueVsOpusExecPct": -18.03,
+      "blueVsRueExecPct": -17.83,
+      "blueVsOpusMempoolPct": -20.34,
+      "blueVsRueMempoolPct": -2.61
+    },
+    {
+      "id": "proposal_execute_timelock",
+      "puzzle": "dao_proposal",
+      "title": "DAO Proposal \u2014 Action 3: Timelocked Execution (Mode 0x12 to Treasury + Melt)",
+      "conditionCount": 7,
+      "opcodes": [
+        51,
+        51,
+        66,
+        71,
+        73,
+        80,
+        84
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 184714,
+        "curriedBytes": 5125,
+        "solutionBytes": 85,
+        "byteCost": 62520000,
+        "totalMempoolCost": 62704714,
+        "avgLatencyUs": 124.88,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          51,
+          66,
+          71,
+          73,
+          80,
+          84
+        ],
+        "outputTreeHash": "99d9a43e73e5c0f4763208f0cee6640333e78ad9c80bc4273d66742cbcbfdfe8"
+      },
+      "rue": {
+        "execCost": 183403,
+        "curriedBytes": 4179,
+        "solutionBytes": 85,
+        "byteCost": 51168000,
+        "totalMempoolCost": 51351403,
+        "avgLatencyUs": 135.01,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          51,
+          66,
+          71,
+          73,
+          80,
+          84
+        ],
+        "outputTreeHash": "508d339dd2daa5b99599b958fd9a7d5c7de9a0cafea59e0ce050cbacefb32cf0"
+      },
+      "blue": {
+        "execCost": 151257,
+        "curriedBytes": 4072,
+        "solutionBytes": 85,
+        "byteCost": 49884000,
+        "totalMempoolCost": 50035257,
+        "avgLatencyUs": 114.5,
+        "conditionCount": 7,
+        "opcodes": [
+          51,
+          51,
+          66,
+          71,
+          73,
+          80,
+          84
+        ],
+        "outputTreeHash": "d7f5905907c2844c40bfeae1a81693bcd6b13e66c3eae118c0a28ba2cb8dbdaa"
+      },
+      "blueVsOpusExecPct": -18.11,
+      "blueVsRueExecPct": -17.53,
+      "blueVsOpusMempoolPct": -20.2,
+      "blueVsRueMempoolPct": -2.56
+    },
+    {
+      "id": "treasury_bootstrap",
+      "puzzle": "dao_treasury",
+      "title": "DAO Treasury \u2014 Action 3: Genesis Bootstrap + Initial Token Mint",
+      "conditionCount": 5,
+      "opcodes": [
+        51,
+        66,
+        73,
+        83,
+        87
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 211194,
+        "curriedBytes": 6580,
+        "solutionBytes": 53,
+        "byteCost": 79596000,
+        "totalMempoolCost": 79807194,
+        "avgLatencyUs": 191.55,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "a84076a2ca663deae64b69588bd9141993d2c8c2a5c830b57b51e3a4bb1a66cb"
+      },
+      "rue": {
+        "execCost": 202388,
+        "curriedBytes": 5285,
+        "solutionBytes": 53,
+        "byteCost": 64056000,
+        "totalMempoolCost": 64258388,
+        "avgLatencyUs": 149.3,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "55cbc177edccab7782f93132351ba1b6f8d1b1e7328b0f95149939901c2cda52"
+      },
+      "blue": {
+        "execCost": 185339,
+        "curriedBytes": 5084,
+        "solutionBytes": 53,
+        "byteCost": 61644000,
+        "totalMempoolCost": 61829339,
+        "avgLatencyUs": 103.61,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "be4c9e66c67d330eef9ed509129845a5303c6479e19a6f31b312227436d682f4"
+      },
+      "blueVsOpusExecPct": -12.24,
+      "blueVsRueExecPct": -8.42,
+      "blueVsOpusMempoolPct": -22.53,
+      "blueVsRueMempoolPct": -3.78
+    },
+    {
+      "id": "treasury_governance_execute",
+      "puzzle": "dao_treasury",
+      "title": "DAO Treasury \u2014 Action 1: Governance Execute + Relative Quorum Snapshot",
+      "conditionCount": 5,
+      "opcodes": [
+        51,
+        66,
+        67,
+        73,
+        87
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 291683,
+        "curriedBytes": 6570,
+        "solutionBytes": 171,
+        "byteCost": 80892000,
+        "totalMempoolCost": 81183683,
+        "avgLatencyUs": 159.86,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          87
+        ],
+        "outputTreeHash": "c872f212f955519a8b8754c4d75dfd83ad542a185ee86e8a1a76c177912609c3"
+      },
+      "rue": {
+        "execCost": 285744,
+        "curriedBytes": 5275,
+        "solutionBytes": 171,
+        "byteCost": 65352000,
+        "totalMempoolCost": 65637744,
+        "avgLatencyUs": 175.27,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          87
+        ],
+        "outputTreeHash": "6a96d2d844ef74c7af696ada2b6ac44b02e1a664a5e3d2e3e9ef206c13888e8f"
+      },
+      "blue": {
+        "execCost": 251784,
+        "curriedBytes": 5074,
+        "solutionBytes": 171,
+        "byteCost": 62940000,
+        "totalMempoolCost": 63191784,
+        "avgLatencyUs": 229.29,
+        "conditionCount": 5,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          87
+        ],
+        "outputTreeHash": "709764a0188a5c69f33034e0d25360a609aa767fc9178ce8b5b88d8ccf462289"
+      },
+      "blueVsOpusExecPct": -13.68,
+      "blueVsRueExecPct": -11.88,
+      "blueVsOpusMempoolPct": -22.16,
+      "blueVsRueMempoolPct": -3.73
+    },
+    {
+      "id": "treasury_module_relay",
+      "puzzle": "dao_treasury",
+      "title": "DAO Treasury \u2014 Action 2: Module Relay (Registry Supply Update + Log Prune)",
+      "conditionCount": 6,
+      "opcodes": [
+        51,
+        66,
+        67,
+        73,
+        83,
+        87
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 247906,
+        "curriedBytes": 6570,
+        "solutionBytes": 119,
+        "byteCost": 80268000,
+        "totalMempoolCost": 80515906,
+        "avgLatencyUs": 204.42,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "b98129a002e99f8e378791ab0dbb90af10449becd5747e49563b16afc7c45fab"
+      },
+      "rue": {
+        "execCost": 240018,
+        "curriedBytes": 5275,
+        "solutionBytes": 119,
+        "byteCost": 64728000,
+        "totalMempoolCost": 64968018,
+        "avgLatencyUs": 150.43,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "0d021f45d9257b06b6cf3f9859cd804c3bac262472b8a87d2460b0ba14efdc6c"
+      },
+      "blue": {
+        "execCost": 214474,
+        "curriedBytes": 5074,
+        "solutionBytes": 119,
+        "byteCost": 62316000,
+        "totalMempoolCost": 62530474,
+        "avgLatencyUs": 188.73,
+        "conditionCount": 6,
+        "opcodes": [
+          51,
+          66,
+          67,
+          73,
+          83,
+          87
+        ],
+        "outputTreeHash": "97813b3dae41531e075c5b9e8aa6d46529130643f70ce32ca38997c5371eb9e3"
+      },
+      "blueVsOpusExecPct": -13.49,
+      "blueVsRueExecPct": -10.64,
+      "blueVsOpusMempoolPct": -22.34,
+      "blueVsRueMempoolPct": -3.75
+    },
+    {
+      "id": "shrincs_member_stateful",
+      "puzzle": "dao_shrincs_member",
+      "title": "SHRINCS Member \u2014 Stateful FXMSS/WOTS+C Post-Quantum Spend (Depth 1, 548 B Sig)",
+      "conditionCount": 1,
+      "opcodes": [
+        70
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 4368296,
+        "curriedBytes": 4910,
+        "solutionBytes": 620,
+        "byteCost": 66360000,
+        "totalMempoolCost": 70728296,
+        "avgLatencyUs": 2036.83,
+        "conditionCount": 1,
+        "opcodes": [
+          70
+        ],
+        "outputTreeHash": "6277d0b57eec24658f06682fbba5e8efdc674be6a2307b13b6a965b41016b1eb"
+      },
+      "rue": {
+        "execCost": 3702732,
+        "curriedBytes": 3925,
+        "solutionBytes": 620,
+        "byteCost": 54540000,
+        "totalMempoolCost": 58242732,
+        "avgLatencyUs": 1373.22,
+        "conditionCount": 1,
+        "opcodes": [
+          70
+        ],
+        "outputTreeHash": "6277d0b57eec24658f06682fbba5e8efdc674be6a2307b13b6a965b41016b1eb"
+      },
+      "blue": {
+        "execCost": 3761940,
+        "curriedBytes": 3893,
+        "solutionBytes": 620,
+        "byteCost": 54156000,
+        "totalMempoolCost": 57917940,
+        "avgLatencyUs": 1431.17,
+        "conditionCount": 1,
+        "opcodes": [
+          70
+        ],
+        "outputTreeHash": "6277d0b57eec24658f06682fbba5e8efdc674be6a2307b13b6a965b41016b1eb"
+      },
+      "blueVsOpusExecPct": -13.88,
+      "blueVsRueExecPct": 1.6,
+      "blueVsOpusMempoolPct": -18.11,
+      "blueVsRueMempoolPct": -0.56
+    },
+    {
+      "id": "shrincs_member_stateless",
+      "puzzle": "dao_shrincs_member",
+      "title": "SHRINCS Member \u2014 Stateless SLH-DSA Post-Quantum Spend (Height 255, 5,777 B Sig)",
+      "conditionCount": 1,
+      "opcodes": [
+        70
+      ],
+      "conditionsVerifiedIdentical": true,
+      "opus": {
+        "execCost": 29842304,
+        "curriedBytes": 4910,
+        "solutionBytes": 5849,
+        "byteCost": 129108000,
+        "totalMempoolCost": 158950304,
+        "avgLatencyUs": 11243.36,
+        "conditionCount": 1,
+        "opcodes": [
+          70
+        ],
+        "outputTreeHash": "6277d0b57eec24658f06682fbba5e8efdc674be6a2307b13b6a965b41016b1eb"
+      },
+      "rue": {
+        "execCost": 25134480,
+        "curriedBytes": 3925,
+        "solutionBytes": 5849,
+        "byteCost": 117288000,
+        "totalMempoolCost": 142422480,
+        "avgLatencyUs": 9421.18,
+        "conditionCount": 1,
+        "opcodes": [
+          70
+        ],
+        "outputTreeHash": "6277d0b57eec24658f06682fbba5e8efdc674be6a2307b13b6a965b41016b1eb"
+      },
+      "blue": {
+        "execCost": 25677836,
+        "curriedBytes": 3893,
+        "solutionBytes": 5849,
+        "byteCost": 116904000,
+        "totalMempoolCost": 142581836,
+        "avgLatencyUs": 9843.7,
+        "conditionCount": 1,
+        "opcodes": [
+          70
+        ],
+        "outputTreeHash": "6277d0b57eec24658f06682fbba5e8efdc674be6a2307b13b6a965b41016b1eb"
+      },
+      "blueVsOpusExecPct": -13.95,
+      "blueVsRueExecPct": 2.16,
+      "blueVsOpusMempoolPct": -10.3,
+      "blueVsRueMempoolPct": 0.11
+    }
+  ]
+}

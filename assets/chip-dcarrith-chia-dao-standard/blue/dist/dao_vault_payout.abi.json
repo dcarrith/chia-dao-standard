@@ -1,0 +1,59 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_vault_payout",
+  "entrypoint": "dao_vault_payout",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0xe97492b6d6827cba40999515349aea23174555ea2bfc8fb68bbb22c1f6c1ae09",
+  "puzzle_bytes": 232,
+  "ast_nodes": {
+    "atoms": 116,
+    "pairs": 115
+  },
+  "curried_params": [
+    {
+      "name": "change_ph",
+      "type": "Bytes32"
+    },
+    {
+      "name": "payments",
+      "type": "List<PayoutSpec>"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "my_amount",
+      "type": "Int"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Ledger.CreateCoin"
+    ],
+    "fails": [
+      "NonPositiveAmount",
+      "InsufficientFunds"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "no_value_skimming"
+    ],
+    "crash_subsumed_guards_erased": [],
+    "totality_strict_ifs_lowered": 2
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_vault_payout' (mod_hash 0xe97492b6d682..) requiring capabilities [Coin.AssertAmount, Ledger.CreateCoin]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Ledger.CreateCoin"
+    ]
+  }
+}

@@ -108,10 +108,10 @@ def P(x: Any) -> Program:
 
 
 def curry_prog(mod: Program, *args: Any) -> Program:
-    env: Any = P(1)
+    env_bytes = b"\x01"
     for a in reversed(args):
-        env = P((4, (P((1, a)), (env, None))))
-    return P((2, (P((1, mod)), (env, None))))
+        env_bytes = b"\xff\x04\xff\xff\x01" + bytes(P(a)) + b"\xff" + env_bytes + b"\x80"
+    return Program.from_bytes(b"\xff\x02\xff\xff\x01" + bytes(P(mod)) + b"\xff" + env_bytes + b"\x80")
 
 
 def h(label: str) -> bytes:

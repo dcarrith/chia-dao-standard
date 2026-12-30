@@ -1,0 +1,102 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_escrow",
+  "entrypoint": "dao_escrow",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x324396a4c4f14dd3667874291b7affbe0e583a9cfdf1d2823e97f82df8c93260",
+  "puzzle_bytes": 2010,
+  "ast_nodes": {
+    "atoms": 818,
+    "pairs": 817
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "config",
+      "type": "EscrowConfig"
+    },
+    {
+      "name": "schedule",
+      "type": "List<Tranche>"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "my_amount",
+      "type": "Int"
+    },
+    {
+      "name": "action",
+      "type": "Int"
+    },
+    {
+      "name": "args",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Coin.AssertPuzzleHash",
+      "Coin.AssertParentId",
+      "Time.Assert",
+      "Msg.Receive",
+      "Ledger.CreateCoin"
+    ],
+    "fails": [
+      "MisconfiguredEscrow",
+      "BadExpireArgs",
+      "BadTranche",
+      "AmountMatchesNoScheduleState",
+      "MalformedMilestoneArgs",
+      "MalformedCancelArgs",
+      "MalformedEscrowLineage",
+      "UnauthorizedApprover",
+      "BadMessageMode",
+      "UnknownAction"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "tranche_release_conserves_escrow",
+      "dao_escrow::args_is_MilestoneReleaseArgs_crash_subsumption",
+      "dao_escrow::m_args_is_MilestoneReleaseArgs_crash_subsumption",
+      "parent_check::lineage_is_EscrowLineage_crash_subsumption",
+      "parent_check::lineage_is_EscrowLineage_crash_subsumption",
+      "dao_escrow::args_is_CancelArgs_crash_subsumption",
+      "dao_escrow::c_args_is_CancelArgs_crash_subsumption",
+      "parent_check::lineage_is_EscrowLineage_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "dao_escrow::args_is_MilestoneReleaseArgs_crash_subsumption",
+      "dao_escrow::m_args_is_MilestoneReleaseArgs_crash_subsumption",
+      "parent_check::lineage_is_EscrowLineage_crash_subsumption",
+      "parent_check::lineage_is_EscrowLineage_crash_subsumption",
+      "dao_escrow::args_is_CancelArgs_crash_subsumption",
+      "dao_escrow::c_args_is_CancelArgs_crash_subsumption",
+      "parent_check::lineage_is_EscrowLineage_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 2
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_escrow' (mod_hash 0x324396a4c4f1..) requiring capabilities [Coin.AssertAmount, Coin.AssertPuzzleHash, Coin.AssertParentId, Time.Assert, Msg.Receive, Ledger.CreateCoin]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Coin.AssertPuzzleHash",
+      "Coin.AssertParentId",
+      "Time.Assert",
+      "Msg.Receive",
+      "Ledger.CreateCoin"
+    ]
+  }
+}

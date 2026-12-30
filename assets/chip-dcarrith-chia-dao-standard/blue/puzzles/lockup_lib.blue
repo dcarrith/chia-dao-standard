@@ -1,0 +1,101 @@
+// lockup_lib.blue
+// ===========================================================================
+// Shared governance vote-casting, active-window pruning, and exit horizon
+// helpers for `dao_vote_lockup` (token-weighted) and `dao_member_lockup` (1p1v).
+// ===========================================================================
+
+import dao_lib::*;
+
+export struct ActiveVote {
+    proposal_id: Bytes32,
+    ...voting_end: Int,
+}
+
+export struct VoteArgs {
+    proposal_id: Bytes32,
+    proposal_inner_ph: Bytes32,
+    choice: Int,
+    voting_end: Int,
+    prune_height: Int,
+    my_amount: Int,
+}
+
+export fn has_voted(proposal_id: Bytes32, votes: List<ActiveVote>) -> Bool {
+    return for vote in votes fold found = false {
+        proposal_id == vote.proposal_id || found
+    };
+}
+
+export fn prune(votes: List<ActiveVote>, prune_height: Int) -> List<ActiveVote> {
+    return for vote in votes if vote.voting_end > prune_height {
+        vote
+    };
+}
+
+export fn max_end(votes: List<ActiveVote>) -> Int {
+    return for vote in votes fold best = 0 {
+        max2(vote.voting_end, best)
+    };
+}
+
+export fn lockup_vote(
+    mod_hash: Bytes32,
+    max_lock_blocks: Int,
+    owner_pubkey: PublicKey,
+    active_votes: List<ActiveVote>,
+    args: VoteArgs,
+) -> List<CatInnerCondition>
+  needs {
+    Sig.AggSigMe,
+    Coin.AssertAmount,
+    Time.Assert,
+    Msg.Send,
+    Ledger.CreateCoin
+  }
+  fails { InvalidVote } {
+    let vote_msg = tree_hash_pair(
+        tree_hash_atom(args.proposal_id),
+        tree_hash_pair(
+            tree_hash_atom(args.choice as Bytes),
+            tree_hash_pair(tree_hash_atom(args.voting_end as Bytes), H_NIL),
+        ),
+    );
+    let new_votes: List<ActiveVote> = [
+        ActiveVote { proposal_id: args.proposal_id, voting_end: args.voting_end },
+        ...prune(active_votes, args.prune_height),
+    ];
+    let new_inner_ph = lockup_inner_puzzle_hash(
+        mod_hash,
+        max_lock_blocks,
+        owner_pubkey,
+        tree_hash(new_votes),
+    );
+    let min_height = max2(args.prune_height, args.voting_end - max_lock_blocks);
+
+    let valid = ((args.proposal_id as Bytes).length == 32)
+            & ((args.proposal_inner_ph as Bytes).length == 32)
+            & ((args.choice == 0) | (args.choice == 1) | (args.choice == 2))
+            & is_canonical_int(args.voting_end)
+            & is_canonical_int(args.prune_height)
+            & (args.voting_end > 0)
+            & !(0 > args.prune_height)
+            & (args.my_amount > 0)
+        && !has_voted(args.proposal_id, active_votes);
+
+    assert valid, InvalidVote;
+
+    return [
+        AggSigMe {
+            public_key: owner_pubkey,
+            message: sha256("chia-dao-v1-vote" + vote_msg + (args.prune_height as Bytes)),
+        },
+        AssertMyAmount { amount: args.my_amount },
+        AssertHeightAbsolute { height: min_height },
+        SendMessage {
+            mode: MSG_VOTE_MODE,
+            message: vote_msg,
+            receiver: [singleton_puzzle_hash(args.proposal_id, args.proposal_inner_ph)],
+        },
+        CreateCoin { puzzle_hash: new_inner_ph, amount: args.my_amount },
+    ];
+}

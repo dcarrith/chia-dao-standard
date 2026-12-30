@@ -43,6 +43,7 @@ from opus_dao_sim import (  # noqa: E402
 
 OPUS_DIR = HERE_TESTS.parent
 RUE_DIR = OPUS_DIR.parent / "rue"
+BLUE_DIR = OPUS_DIR.parent / "blue"
 SINGLETON_TOP = canonical("SINGLETON_TOP_LAYER_V1_1")
 SINGLETON_MOD_HASH = bytes(SINGLETON_TOP.get_tree_hash())
 CAT_PROG = canonical("CAT_PUZZLE")
@@ -533,6 +534,13 @@ def main() -> int:
     opus_slot = Program.fromhex((OPUS_DIR / "aether_mirror_slot.clsp.hex").read_text().strip())
     opus_reg = Program.fromhex((OPUS_DIR / "aether_registry_singleton.clsp.hex").read_text().strip())
     run_suite_lifecycle("Opus Chialisp 26 Suite", opus_slot, opus_reg)
+
+    blue_slot_path = BLUE_DIR / "dist" / "aether_mirror_slot.clsp.hex"
+    blue_reg_path = BLUE_DIR / "dist" / "aether_registry_singleton.clsp.hex"
+    if blue_slot_path.exists() and blue_reg_path.exists():
+        blue_slot = Program.fromhex(blue_slot_path.read_text().strip())
+        blue_reg = Program.fromhex(blue_reg_path.read_text().strip())
+        run_suite_lifecycle("Blue v0.6.0 Suite", blue_slot, blue_reg)
 
     print(json.dumps(compute_daether_constants(), indent=2))
     return 0

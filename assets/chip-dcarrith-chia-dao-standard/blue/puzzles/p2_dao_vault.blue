@@ -1,0 +1,130 @@
+// p2_dao_vault.blue
+// ===========================================================================
+// Universal asset custody puzzle (`chia-dao-v1` Module #6) for XCH, CAT2, NFT1,
+// and DID coins owned by the DAO treasury singleton.
+// ===========================================================================
+
+import dao_lib::*;
+
+inline const ACTION_TREASURY: Int = 1;
+inline const ACTION_ABSORB: Int = 2;
+inline const ACTION_ABSORBED: Int = 3;
+inline const ABSORB_MSG: Bytes32 = sha256("chia-dao-v1-vault-absorb");
+
+export struct TreasurySpendArgs {
+    treasury_inner_ph: Bytes32,
+    delegated_puzzle: fn(...solution: Any) -> List<Condition>,
+    delegated_solution: Any,
+}
+
+export struct SiblingVaultCoin {
+    parent_id: Bytes32,
+    amount: Int,
+}
+
+export struct AbsorbArgs {
+    my_puzzle_hash: Bytes32,
+    my_amount: Int,
+    siblings: List<SiblingVaultCoin>,
+}
+
+export struct AbsorbedArgs {
+    my_puzzle_hash: Bytes32,
+}
+
+struct AbsorbResult {
+    total: Int,
+    ...sends: List<Condition>,
+}
+
+verify vault_absorb_conserves_sum(my_amount: Int, sib_amount: Int, merged: Int) {
+    assume my_amount >= 0;
+    assume sib_amount >= 0;
+    assume merged == my_amount + sib_amount;
+    assert merged >= my_amount;
+}
+
+fn absorb_messages(
+    my_puzzle_hash: Bytes32,
+    siblings: List<SiblingVaultCoin>,
+    total: Int,
+    conds: List<Condition>,
+) -> AbsorbResult
+  needs { Msg.Send } {
+    if siblings is nil {
+        return AbsorbResult { total, sends: conds };
+    }
+
+    let sib = siblings.first;
+    let sib_coin_id = coinid(sib.parent_id, my_puzzle_hash, sib.amount);
+    let msg = SendMessage {
+        mode: MSG_PUZZLE_TO_COIN,
+        message: ABSORB_MSG,
+        receiver: [sib_coin_id],
+    };
+
+    return absorb_messages(my_puzzle_hash, siblings.rest, total + sib.amount, [msg, ...conds]);
+}
+
+#[puzzle]
+export fn p2_dao_vault(
+    #[curried] mod_hash: Bytes32,
+    #[curried] treasury_id: Bytes32,
+    action: Int,
+    args: Any,
+) -> List<Condition>
+  needs {
+    Msg.Receive,
+    Msg.Send,
+    Coin.AssertPuzzleHash,
+    Coin.AssertAmount,
+    Ledger.CreateCoin
+  }
+  fails { EmptyAbsorbBatch, UnknownVaultAction } {
+    if action == ACTION_TREASURY {
+        let t_args = args as TreasurySpendArgs;
+        let delegated_conds = t_args.delegated_puzzle(...t_args.delegated_solution);
+        return [
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_PUZZLE,
+                message: tree_hash(t_args.delegated_puzzle),
+                sender: [singleton_puzzle_hash(treasury_id, t_args.treasury_inner_ph)],
+            },
+            ...delegated_conds,
+        ];
+    }
+
+    if action == ACTION_ABSORB {
+        let a_args = args as AbsorbArgs;
+        assert !(a_args.siblings is nil), EmptyAbsorbBatch;
+        let res = absorb_messages(a_args.my_puzzle_hash, a_args.siblings, a_args.my_amount, nil);
+        let my_inner_ph = curry_tree_hash(
+            mod_hash,
+            [tree_hash_atom(mod_hash), tree_hash_atom(treasury_id)],
+        );
+        return [
+            AssertMyPuzzleHash { puzzle_hash: a_args.my_puzzle_hash },
+            AssertMyAmount { amount: a_args.my_amount },
+            CreateCoin {
+                puzzle_hash: my_inner_ph,
+                amount: res.total,
+                memos: Memos { value: [treasury_id] },
+            },
+            ...res.sends,
+        ];
+    }
+
+    if action == ACTION_ABSORBED {
+        let b_args = args as AbsorbedArgs;
+        return [
+            AssertMyPuzzleHash { puzzle_hash: b_args.my_puzzle_hash },
+            ReceiveMessage {
+                mode: MSG_PUZZLE_TO_COIN,
+                message: ABSORB_MSG,
+                sender: [b_args.my_puzzle_hash],
+            },
+        ];
+    }
+
+    fail UnknownVaultAction;
+}

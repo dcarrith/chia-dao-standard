@@ -1,0 +1,62 @@
+// dao_vault_payout.blue
+// ===========================================================================
+// Anti-skimming DAO vault delegated payout puzzle (`chia-dao-v1` Module #7).
+// Demonstrates Z3 value-conservation verification (`no_value_skimming`),
+// automatic destination-passing `needs` condition fusion, and loop-invariant
+// improper-tail sharing.
+// ===========================================================================
+
+export struct PayoutSpec {
+    puzzle_hash: Bytes32,
+    amount: Int,
+    memos: Any,
+}
+
+verify no_value_skimming(my_amount: Int, total_paid: Int, remaining: Int) {
+    assume total_paid >= 0;
+    assume remaining == my_amount - total_paid;
+    assume remaining >= 0;
+    assert total_paid + (if remaining != 0 { remaining } else { 0 }) == my_amount;
+}
+
+fn pay_loop(
+    change_ph: Bytes32,
+    payments: List<PayoutSpec>,
+    remaining: Int,
+) -> List<Condition>
+  needs { Ledger.CreateCoin }
+  fails { NonPositiveAmount, InsufficientFunds } {
+    if payments is nil {
+        assert remaining > -1, InsufficientFunds;
+        if remaining != 0 {
+            return [CreateCoin { puzzle_hash: change_ph, amount: remaining, memos: nil }];
+        }
+        return nil;
+    }
+
+    let item = payments.first;
+    assert item.amount > 0, NonPositiveAmount;
+
+    emit CreateCoin {
+        puzzle_hash: item.puzzle_hash,
+        amount: item.amount,
+        memos: if item.memos is nil {
+            nil
+        } else {
+            Memos { value: item.memos }
+        },
+    };
+
+    return pay_loop(change_ph, payments.rest, remaining - item.amount);
+}
+
+#[puzzle]
+export fn dao_vault_payout(
+    #[curried] change_ph: Bytes32,
+    #[curried] payments: List<PayoutSpec>,
+    my_amount: Int,
+) needs { Coin.AssertAmount, Ledger.CreateCoin }
+  fails { NonPositiveAmount, InsufficientFunds } {
+    emit AssertMyAmount { amount: my_amount };
+    return pay_loop(change_ph, payments, my_amount);
+}

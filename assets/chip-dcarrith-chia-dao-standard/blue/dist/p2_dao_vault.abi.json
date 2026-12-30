@@ -1,0 +1,76 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "p2_dao_vault",
+  "entrypoint": "p2_dao_vault",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x6648cdb4f1d93d890e6bb5027b17f1ac2a91003f788a6a5f4ec1ea696eaff768",
+  "puzzle_bytes": 1055,
+  "ast_nodes": {
+    "atoms": 392,
+    "pairs": 391
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "treasury_id",
+      "type": "Bytes32"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "action",
+      "type": "Int"
+    },
+    {
+      "name": "args",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Msg.Receive",
+      "Msg.Send",
+      "Coin.AssertPuzzleHash",
+      "Coin.AssertAmount",
+      "Ledger.CreateCoin"
+    ],
+    "fails": [
+      "EmptyAbsorbBatch",
+      "UnknownVaultAction"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "vault_absorb_conserves_sum",
+      "p2_dao_vault::t_args_is_TreasurySpendArgs_crash_subsumption",
+      "p2_dao_vault::a_args_is_AbsorbArgs_crash_subsumption",
+      "p2_dao_vault::b_args_is_AbsorbedArgs_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "p2_dao_vault::t_args_is_TreasurySpendArgs_crash_subsumption",
+      "p2_dao_vault::a_args_is_AbsorbArgs_crash_subsumption",
+      "p2_dao_vault::b_args_is_AbsorbedArgs_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'p2_dao_vault' (mod_hash 0x6648cdb4f1d9..) requiring capabilities [Msg.Receive, Msg.Send, Coin.AssertPuzzleHash, Coin.AssertAmount, Ledger.CreateCoin]",
+    "permitted_ledger_actions": [
+      "Msg.Receive",
+      "Msg.Send",
+      "Coin.AssertPuzzleHash",
+      "Coin.AssertAmount",
+      "Ledger.CreateCoin"
+    ]
+  }
+}

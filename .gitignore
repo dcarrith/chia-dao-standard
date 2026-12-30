@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.blue-cache/
 .DS_Store
 .tmp/
 *.egg-info/

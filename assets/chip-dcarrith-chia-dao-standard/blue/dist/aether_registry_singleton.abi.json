@@ -1,0 +1,98 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "aether_registry_singleton",
+  "entrypoint": "aether_registry_singleton",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0xea820b54c2276d447d58baf74ad8022513ee32fb147c5277c1f8674ea6d851fa",
+  "puzzle_bytes": 3398,
+  "ast_nodes": {
+    "atoms": 1324,
+    "pairs": 1323
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "config",
+      "type": "AetherRegistryConfig"
+    },
+    {
+      "name": "action_merkle_root",
+      "type": "Bytes32"
+    },
+    {
+      "name": "active_slots",
+      "type": "Int"
+    },
+    {
+      "name": "total_bonded_aeth",
+      "type": "Int"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "sol",
+      "type": "RegistrySolution"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Sig.AggSigMe",
+      "Msg.Send",
+      "Msg.Receive",
+      "Ledger.CreateCoin",
+      "Ledger.Remark"
+    ],
+    "fails": [
+      "OddSingletonAmountRequired",
+      "NonCanonicalActionId",
+      "BadActionMerkleSibling",
+      "InvalidActionMerkleProof",
+      "InvalidRegisterArgs",
+      "InvalidHeartbeatArgs",
+      "UnknownRegistryAction",
+      "InvalidEvictArgs"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "slot_bond_accounting",
+      "aether_registry_singleton::args_is_RegisterArgs_crash_subsumption",
+      "aether_registry_singleton::rw_is_NeighborWitness_crash_subsumption",
+      "aether_registry_singleton::args_is_HeartbeatArgs_crash_subsumption",
+      "aether_registry_singleton::args_is_EvictArgs_crash_subsumption",
+      "aether_registry_singleton::rw_is_NeighborWitness_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "aether_registry_singleton::args_is_RegisterArgs_crash_subsumption",
+      "aether_registry_singleton::rw_is_NeighborWitness_crash_subsumption",
+      "aether_registry_singleton::args_is_HeartbeatArgs_crash_subsumption",
+      "aether_registry_singleton::args_is_EvictArgs_crash_subsumption",
+      "aether_registry_singleton::rw_is_NeighborWitness_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'aether_registry_singleton' (mod_hash 0xea820b54c227..) requiring capabilities [Coin.AssertAmount, Time.Assert, Sig.AggSigMe, Msg.Send, Msg.Receive, Ledger.CreateCoin, Ledger.Remark]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Time.Assert",
+      "Sig.AggSigMe",
+      "Msg.Send",
+      "Msg.Receive",
+      "Ledger.CreateCoin",
+      "Ledger.Remark"
+    ]
+  }
+}

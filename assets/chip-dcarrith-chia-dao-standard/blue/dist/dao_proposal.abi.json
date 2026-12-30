@@ -1,0 +1,118 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_proposal",
+  "entrypoint": "dao_proposal",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x73c38a69e156ca8a7812398b9c17b790b72a9aee0ffd7c7dc464357a61e73bc6",
+  "puzzle_bytes": 3648,
+  "ast_nodes": {
+    "atoms": 1487,
+    "pairs": 1486
+  },
+  "curried_params": [
+    {
+      "name": "params",
+      "type": "DaoParams"
+    },
+    {
+      "name": "proposal_id",
+      "type": "Bytes32"
+    },
+    {
+      "name": "proposer_ph",
+      "type": "Bytes32"
+    },
+    {
+      "name": "exec_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "voting_start",
+      "type": "Int"
+    },
+    {
+      "name": "voting_end",
+      "type": "Int"
+    },
+    {
+      "name": "state",
+      "type": "Int"
+    },
+    {
+      "name": "yes",
+      "type": "Int"
+    },
+    {
+      "name": "no",
+      "type": "Int"
+    },
+    {
+      "name": "abstain",
+      "type": "Int"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "lineage",
+      "type": "Any"
+    },
+    {
+      "name": "action",
+      "type": "Int"
+    },
+    {
+      "name": "args",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Coin.AssertParentId",
+      "Time.Assert",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin"
+    ],
+    "fails": [
+      "InvalidEveProposal",
+      "BadVoteChoice",
+      "EmptyVoteBatch",
+      "NoGuardianConfigured",
+      "BadProposalArgs",
+      "ActionNotAllowedWhileVoting",
+      "ActionNotAllowedWhileQueued",
+      "UnknownProposalState"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "melt_bond_conservation",
+      "lineage_conditions::step_is_StepProposalLineage_crash_subsumption",
+      "lineage_conditions::eve_is_EveProposalLineage_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "lineage_conditions::step_is_StepProposalLineage_crash_subsumption",
+      "lineage_conditions::eve_is_EveProposalLineage_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_proposal' (mod_hash 0x73c38a69e156..) requiring capabilities [Coin.AssertAmount, Coin.AssertParentId, Time.Assert, Msg.Receive, Msg.Send, Ledger.CreateCoin]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Coin.AssertParentId",
+      "Time.Assert",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin"
+    ]
+  }
+}

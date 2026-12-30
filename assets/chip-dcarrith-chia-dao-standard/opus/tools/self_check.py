@@ -35,6 +35,7 @@ PUZZLES = [
 OPUS_DIR = Path(__file__).resolve().parent.parent
 PUZZLES_ROOT = OPUS_DIR.parent
 RUE_DIR = PUZZLES_ROOT / "rue"
+BLUE_DIR = PUZZLES_ROOT / "blue"
 CONSTANTS_PATH = PUZZLES_ROOT / "constants.json"
 
 
@@ -122,6 +123,26 @@ def main() -> int:
             "Rue 15/15 dist/*.clsp.hex == mod_hashes.json == constants.json",
             not rue_mismatches,
             "; ".join(rue_mismatches) if rue_mismatches else "15/15 verified",
+        )
+
+        # Verify Blue committed dist/*.clsp.hex == mod_hashes.json == constants.json
+        blue_hashes = json.loads((BLUE_DIR / "mod_hashes.json").read_text())
+        const_blue = constants["dao_mod_hashes"]["blue"]
+        blue_mismatches: list[str] = []
+        for name in PUZZLES:
+            hex_file = BLUE_DIR / "dist" / f"{name}.clsp.hex"
+            if not hex_file.exists():
+                blue_mismatches.append(f"{name}: missing dist/{name}.clsp.hex")
+                continue
+            actual = Program.fromhex(hex_file.read_text().strip()).get_tree_hash().hex()
+            if actual != blue_hashes.get(name):
+                blue_mismatches.append(f"{name}: hex != blue/mod_hashes.json")
+            if f"0x{actual}" != const_blue.get(name):
+                blue_mismatches.append(f"{name}: blue/mod_hashes.json != constants.json")
+        all_ok &= check(
+            "Blue 15/15 dist/*.clsp.hex == mod_hashes.json == constants.json",
+            not blue_mismatches,
+            "; ".join(blue_mismatches) if blue_mismatches else "15/15 verified",
         )
 
         # Verify canonical Chia layer hashes against chia_puzzles_py

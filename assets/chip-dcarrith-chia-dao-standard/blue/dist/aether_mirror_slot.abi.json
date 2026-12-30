@@ -1,0 +1,76 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "aether_mirror_slot",
+  "entrypoint": "aether_mirror_slot",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x507256cfab1418b9fbca660eb31b702228262b0ade27c5e933da7f1eaab13c82",
+  "puzzle_bytes": 1179,
+  "ast_nodes": {
+    "atoms": 448,
+    "pairs": 447
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "registry_id",
+      "type": "Bytes32"
+    },
+    {
+      "name": "store_id",
+      "type": "Bytes32"
+    },
+    {
+      "name": "slot_data_hash",
+      "type": "Bytes32"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "sol",
+      "type": "MirrorSlotSolution"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertPuzzleHash",
+      "Coin.AssertAmount",
+      "Msg.Receive",
+      "Ledger.CreateCoin",
+      "Ledger.Remark"
+    ],
+    "fails": [
+      "BadSlotCurriedParam",
+      "BadRegistryInnerPh",
+      "BadNewSlotDataHash",
+      "RevealHashMismatch",
+      "BadRefundPh"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "zero_mojo_slot_amount"
+    ],
+    "crash_subsumed_guards_erased": [],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'aether_mirror_slot' (mod_hash 0x507256cfab14..) requiring capabilities [Coin.AssertPuzzleHash, Coin.AssertAmount, Msg.Receive, Ledger.CreateCoin, Ledger.Remark]",
+    "permitted_ledger_actions": [
+      "Coin.AssertPuzzleHash",
+      "Coin.AssertAmount",
+      "Msg.Receive",
+      "Ledger.CreateCoin",
+      "Ledger.Remark"
+    ]
+  }
+}

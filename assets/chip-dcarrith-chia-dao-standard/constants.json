@@ -5,6 +5,7 @@
   "chia_blockchain_version": ">=2.7.4",
   "chialisp_compiler_version": "0.7.0 (*standard-cl-26*)",
   "rue_compiler_version": "0.13.1",
+  "blue_compiler_version": "0.6.0",
   "default_dao_compiler": "rue",
   "last_updated": "2026-12-21",
   "mojos_per_xch": 1000000000000,
@@ -146,8 +147,10 @@
     "fxmss_stateful_max_sig_bytes": 4619,
     "opus_mod_hash": "0xd74fb6b6a8edad5914efce8f0c6f43513d361bea95f7942b806b0e99ead81144",
     "rue_mod_hash": "0x13bc482898ecc791b35701490d341add1a90dc64d6e208c82cd7e16d319e7787",
+    "blue_mod_hash": "0xd4186165e7da66ba7a60cb385bb30826587d48e89b4d2dfe9419e3abbb7ded82",
     "opus_compiled_bytes": 4846,
-    "rue_compiled_bytes": 3861
+    "rue_compiled_bytes": 3861,
+    "blue_compiled_bytes": 3829
   },
   "dao_mod_hashes": {
     "opus_chialisp": {
@@ -183,6 +186,23 @@
       "dao_shrincs_member": "0x13bc482898ecc791b35701490d341add1a90dc64d6e208c82cd7e16d319e7787",
       "aether_mirror_slot": "0xb1cca7d0a42e07a6df2c4defaf0d3c7d08d9da63f94863a05562d0003ff1917e",
       "aether_registry_singleton": "0x689f88f0d2fd684931865713028fa2556ba08ff237c1140becc62447d4632fe0"
+    },
+    "blue": {
+      "dao_treasury": "0x1e8db1ab6dfb2cc735908205412901d5f2921ee6ee5f556d357e3290b658cc64",
+      "dao_proposal": "0x73c38a69e156ca8a7812398b9c17b790b72a9aee0ffd7c7dc464357a61e73bc6",
+      "dao_vote_lockup": "0xc4ce139969451e2ec112f512a7206cc4078fe7160e8b31fbf0d3e254267b6d3d",
+      "dao_member_lockup": "0x650be14e1d2200354ec0280abee5d58af8f416b222d1e11977f5da5124e8c3f1",
+      "dao_council": "0x895244728e5591f24b992bbb3b24c0983a72d2023cf0d5f8765fd9a967abaf41",
+      "p2_dao_vault": "0x6648cdb4f1d93d890e6bb5027b17f1ac2a91003f788a6a5f4ec1ea696eaff768",
+      "dao_vault_payout": "0xe97492b6d6827cba40999515349aea23174555ea2bfc8fb68bbb22c1f6c1ae09",
+      "dao_gov_tail": "0xe213a12cdafa82345895074db4d1949d293c1d2c39804e1cce697a6544cff7e4",
+      "dao_mint_eve": "0x2e1c7da056417012976fc47712af4f2fcd1534ca643d7e34d9b882ff2b9f944c",
+      "dao_allowance": "0x93ea1df142c46fcd65d4c7a96850cc8decbefda62714324d5dec6fc6c9599e68",
+      "dao_registry": "0xe4965fcbc13f02dba4ec82e9e1f5abd65ec92572e26537f3d079fc389c743d0f",
+      "dao_escrow": "0x324396a4c4f14dd3667874291b7affbe0e583a9cfdf1d2823e97f82df8c93260",
+      "dao_shrincs_member": "0xd4186165e7da66ba7a60cb385bb30826587d48e89b4d2dfe9419e3abbb7ded82",
+      "aether_mirror_slot": "0x507256cfab1418b9fbca660eb31b702228262b0ade27c5e933da7f1eaab13c82",
+      "aether_registry_singleton": "0xea820b54c2276d447d58baf74ad8022513ee32fb147c5277c1f8674ea6d851fa"
     }
   },
   "daether_network_constants": {

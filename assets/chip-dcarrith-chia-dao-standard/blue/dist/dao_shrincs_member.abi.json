@@ -1,0 +1,68 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_shrincs_member",
+  "entrypoint": "dao_shrincs_member",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0xd4186165e7da66ba7a60cb385bb30826587d48e89b4d2dfe9419e3abbb7ded82",
+  "puzzle_bytes": 3829,
+  "ast_nodes": {
+    "atoms": 1773,
+    "pairs": 1772
+  },
+  "curried_params": [
+    {
+      "name": "public_key",
+      "type": "PublicKey"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "delegated_puzzle_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "my_id",
+      "type": "Bytes32"
+    },
+    {
+      "name": "signature",
+      "type": "Bytes"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertCoinId"
+    ],
+    "fails": [
+      "BadMemberInputs",
+      "BadShrincsInputs",
+      "BadStatefulSigLength",
+      "BadWotsChecksum",
+      "BadStatelessSigLength",
+      "RootMismatch"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "wots_plus_c_target_sum",
+      "shrincs_verify::pk_is_Bytes_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "shrincs_verify::pk_is_Bytes_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 5
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_shrincs_member' (mod_hash 0xd4186165e7da..) requiring capabilities [Coin.AssertCoinId]",
+    "permitted_ledger_actions": [
+      "Coin.AssertCoinId"
+    ]
+  }
+}

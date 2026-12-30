@@ -108,13 +108,19 @@ def P(x: Any) -> Program:
 
 
 DAO_SUITE = os.environ.get("DAO_SUITE", "opus").strip().lower()
-if DAO_SUITE not in ("opus", "rue"):
-    raise ValueError(f"Unsupported DAO_SUITE={DAO_SUITE!r}; expected 'opus' or 'rue'")
+if DAO_SUITE not in ("opus", "rue", "blue"):
+    raise ValueError(f"Unsupported DAO_SUITE={DAO_SUITE!r}; expected 'opus', 'rue', or 'blue'")
 RUE_DIST = HERE.parent / "rue" / "dist"
+BLUE_DIST = HERE.parent / "blue" / "dist"
 
 
 def load_hex(name: str) -> Program:
-    hex_path = (RUE_DIST / f"{name}.clsp.hex") if DAO_SUITE == "rue" else (HERE / f"{name}.clsp.hex")
+    if DAO_SUITE == "rue":
+        hex_path = RUE_DIST / f"{name}.clsp.hex"
+    elif DAO_SUITE == "blue":
+        hex_path = BLUE_DIST / f"{name}.clsp.hex"
+    else:
+        hex_path = HERE / f"{name}.clsp.hex"
     return Program.fromhex(hex_path.read_text().strip())
 
 
@@ -123,10 +129,10 @@ def canonical(name: str) -> Program:
 
 
 def curry(mod: Program, *args: Any) -> Program:
-    env: Any = P(1)
+    env_bytes = b"\x01"
     for a in reversed(args):
-        env = P([4, (1, a), env])
-    return P([2, (1, mod), env])
+        env_bytes = b"\xff\x04\xff\xff\x01" + bytes(P(a)) + b"\xff" + env_bytes + b"\x80"
+    return Program.from_bytes(b"\xff\x02\xff\xff\x01" + bytes(P(mod)) + b"\xff" + env_bytes + b"\x80")
 
 
 def th(x: Any) -> bytes:

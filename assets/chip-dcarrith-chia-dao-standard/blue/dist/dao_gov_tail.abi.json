@@ -1,0 +1,57 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_gov_tail",
+  "entrypoint": "dao_gov_tail",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0xe213a12cdafa82345895074db4d1949d293c1d2c39804e1cce697a6544cff7e4",
+  "puzzle_bytes": 653,
+  "ast_nodes": {
+    "atoms": 184,
+    "pairs": 183
+  },
+  "curried_params": [
+    {
+      "name": "treasury_id",
+      "type": "Bytes32"
+    },
+    {
+      "name": "eve_parent_ph",
+      "type": "Bytes32 | nil"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "call",
+      "type": "CatTailCall"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Msg.Receive"
+    ],
+    "fails": [
+      "BadEveParentPuzzleHash",
+      "UnauthorizedSupplyChange"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "eve_vs_cat_supply_delta"
+    ],
+    "crash_subsumed_guards_erased": [],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_gov_tail' (mod_hash 0xe213a12cdafa..) requiring capabilities [Msg.Receive]",
+    "permitted_ledger_actions": [
+      "Msg.Receive"
+    ]
+  }
+}

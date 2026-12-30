@@ -1,0 +1,97 @@
+{
+  "schema": "blue-chip0043-abi/v1",
+  "compiler": "blue-lang/0.6.0",
+  "module": "dao_allowance",
+  "entrypoint": "dao_allowance",
+  "abi_layout": "chia_standard",
+  "mod_hash": "0x93ea1df142c46fcd65d4c7a96850cc8decbefda62714324d5dec6fc6c9599e68",
+  "puzzle_bytes": 2587,
+  "ast_nodes": {
+    "atoms": 971,
+    "pairs": 970
+  },
+  "curried_params": [
+    {
+      "name": "mod_hash",
+      "type": "Bytes32"
+    },
+    {
+      "name": "config",
+      "type": "AllowanceConfig"
+    },
+    {
+      "name": "epoch_start",
+      "type": "Int"
+    },
+    {
+      "name": "epoch_spent",
+      "type": "List<Int>"
+    }
+  ],
+  "solution_params": [
+    {
+      "name": "council_inner_ph",
+      "type": "Bytes32"
+    },
+    {
+      "name": "treasury_inner_ph",
+      "type": "Bytes32"
+    },
+    {
+      "name": "asset",
+      "type": "Any"
+    },
+    {
+      "name": "payments",
+      "type": "List<PayoutSpec>"
+    },
+    {
+      "name": "new_epoch_start",
+      "type": "Any"
+    }
+  ],
+  "effects": {
+    "needs": [
+      "Coin.AssertAmount",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Time.Assert"
+    ],
+    "fails": [
+      "BadPayment",
+      "BadNftTransfer",
+      "BadAsset",
+      "AssetHasNoAllowance",
+      "AllowanceExceeded",
+      "InvalidEpochRoll",
+      "MisconfiguredAllowance"
+    ]
+  },
+  "linear_capabilities_used": [],
+  "formal_verification": {
+    "solver": "z3-5.1.0",
+    "deterministic_rlimit": 500000,
+    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "proven_invariants": [
+      "allowance_cap_enforced",
+      "classify::nft_is_NftAssetSpec_crash_subsumption"
+    ],
+    "crash_subsumed_guards_erased": [
+      "classify::nft_is_NftAssetSpec_crash_subsumption"
+    ],
+    "totality_strict_ifs_lowered": 0
+  },
+  "chip0043_clear_signing": {
+    "standard": "CHIP-0043",
+    "agent_protocol": "SEP-2640",
+    "display_intent": "Execute verified Blue puzzle 'dao_allowance' (mod_hash 0x93ea1df142c4..) requiring capabilities [Coin.AssertAmount, Msg.Receive, Msg.Send, Ledger.CreateCoin, Time.Assert]",
+    "permitted_ledger_actions": [
+      "Coin.AssertAmount",
+      "Msg.Receive",
+      "Msg.Send",
+      "Ledger.CreateCoin",
+      "Time.Assert"
+    ]
+  }
+}
