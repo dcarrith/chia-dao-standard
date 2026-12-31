@@ -50,8 +50,7 @@ export fn dao_gov_tail(
   fails { BadEveParentPuzzleHash, UnauthorizedSupplyChange } {
     let my_parent = call.truths.my_coin_info.parent_coin_info;
     let my_amount = call.truths.my_coin_info.amount;
-    let supply_change = inline if call.parent_is_cat { 0 } else { my_amount } + call.delta;
-
+    let supply_change = (if call.parent_is_cat { 0 } else { my_amount }) + call.delta;
     let authorized = if supply_change != 0 {
         if call.parent_is_cat {
             true
@@ -65,12 +64,12 @@ export fn dao_gov_tail(
     } else {
         false
     };
-
     assert authorized, UnauthorizedSupplyChange;
-
-    return [ReceiveMessage {
-        mode: MSG_SUPPLY_MODE,
-        message: sha256("chia-dao-v1-supply" + (supply_change as Bytes)),
-        sender: [singleton_puzzle_hash(treasury_id, call.tail_solution.treasury_inner_ph), 1],
-    }];
+    return [
+        ReceiveMessage {
+            mode: MSG_SUPPLY_MODE,
+            message: sha256("chia-dao-v1-supply" + supply_change as Bytes),
+            sender: [singleton_puzzle_hash(treasury_id, call.tail_solution.treasury_inner_ph), 1],
+        },
+    ];
 }

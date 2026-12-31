@@ -11,7 +11,6 @@ inline const NFT_STATE_LAYER_MOD_HASH: Bytes32 = 0xa04d9f57764f54a43e4030befb4d8
 inline const NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32 = 0xc5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726;
 inline const NFT_STATE_LAYER_MOD_HASH_HASH: Bytes32 = tree_hash_atom(NFT_STATE_LAYER_MOD_HASH);
 inline const NFT_OWNERSHIP_LAYER_MOD_HASH_HASH: Bytes32 = tree_hash_atom(NFT_OWNERSHIP_LAYER_MOD_HASH);
-
 inline const REQ_VAULT: Int = 1;
 inline const ROLL_SLACK_SECONDS: Int = 600;
 
@@ -52,7 +51,7 @@ struct EpochWindow {
 verify allowance_cap_enforced(base: Int, total: Int, cap: Int) {
     assume base >= 0;
     assume total > 0;
-    assume !((base + total) > cap);
+    assume !(base + total > cap);
     assert base + total <= cap;
 }
 
@@ -92,7 +91,12 @@ fn nft_puzzle_hash(
     );
     let state_ph = curry_tree_hash(
         NFT_STATE_LAYER_MOD_HASH,
-        [NFT_STATE_LAYER_MOD_HASH_HASH, metadata_hash, tree_hash_atom(updater_ph), ownership_ph],
+        [
+            NFT_STATE_LAYER_MOD_HASH_HASH,
+            metadata_hash,
+            tree_hash_atom(updater_ph),
+            ownership_ph,
+        ],
     );
     return singleton_puzzle_hash(launcher_id, state_ph);
 }
@@ -100,7 +104,7 @@ fn nft_puzzle_hash(
 fn sum_payments(payments: List<PayoutSpec>) -> Int
   fails { BadPayment } {
     return for first in payments fold total = 0 {
-        assert ((first.puzzle_hash as Bytes).length == 32) & (first.amount > 0), BadPayment;
+        assert (first.puzzle_hash as Bytes).length == 32 & first.amount > 0, BadPayment;
         first.amount + total
     };
 }
@@ -109,17 +113,9 @@ fn classify(vault_ph: Bytes32, asset: Any, payments: List<PayoutSpec>) -> Classi
   fails { BadPayment, BadNftTransfer, BadAsset } {
     if !(asset is Bytes) {
         let nft = asset as NftAssetSpec;
-        let owner_ok = (nft.owner is nil) || ((nft.owner as Bytes).length == 32);
-        let one_payment = !(payments is nil)
-            && (payments.rest is nil)
-            && (sum_payments(payments) == 1);
-        let valid_nft = (nft.tag == "nft")
-                & ((nft.launcher_id as Bytes).length == 32)
-                & ((nft.metadata_hash as Bytes).length == 32)
-                & ((nft.updater_ph as Bytes).length == 32)
-            && owner_ok
-            && ((nft.transfer_program_hash as Bytes).length == 32)
-            && one_payment;
+        let owner_ok = nft.owner is nil || (nft.owner as Bytes).length == 32;
+        let one_payment = !(payments is nil) && payments.rest is nil && sum_payments(payments) == 1;
+        let valid_nft = nft.tag == "nft" & (nft.launcher_id as Bytes).length == 32 & (nft.metadata_hash as Bytes).length == 32 & (nft.updater_ph as Bytes).length == 32 && owner_ok && (nft.transfer_program_hash as Bytes).length == 32 && one_payment;
         assert valid_nft, BadNftTransfer;
         return ClassifiedAsset {
             key: "nft",
@@ -134,12 +130,10 @@ fn classify(vault_ph: Bytes32, asset: Any, payments: List<PayoutSpec>) -> Classi
             ),
         };
     }
-
     let asset_b = asset as Bytes;
     if asset_b == "" {
         return ClassifiedAsset { key: "", total: sum_payments(payments), vault_coin_ph: vault_ph };
     }
-
     if asset_b.length == 32 {
         let tail_hash = asset as Bytes32;
         return ClassifiedAsset {
@@ -148,7 +142,6 @@ fn classify(vault_ph: Bytes32, asset: Any, payments: List<PayoutSpec>) -> Classi
             vault_coin_ph: cat_puzzle_hash(tail_hash, vault_ph),
         };
     }
-
     fail BadAsset;
 }
 
@@ -167,32 +160,24 @@ fn update_spent(
         }
         fail AssetHasNoAllowance;
     }
-
     let entry = allowances.first;
     let base = if reset {
         0
-    } else if spent is nil {
-        0
-    } else {
-        spent.first
-    };
+    } else if spent is nil { 0 } else { spent.first };
     let is_match = entry.key == key;
-    let next_val = if is_match {
-        base + total
-    } else {
-        base
-    };
-
-    assert !(is_match && (next_val > entry.cap)), AllowanceExceeded;
-
-    let rest_spent = if spent is nil {
-        nil
-    } else {
-        spent.rest
-    };
+    let next_val = if is_match { base + total } else { base };
+    assert !(is_match && next_val > entry.cap), AllowanceExceeded;
+    let rest_spent = if spent is nil { nil } else { spent.rest };
     return [
         next_val,
-        ...update_spent(allowances.rest, rest_spent, key, total, reset, is_match | found),
+        ...update_spent(
+            allowances.rest,
+            rest_spent,
+            key,
+            total,
+            reset,
+            is_match | found,
+        ),
     ];
 }
 
@@ -235,7 +220,6 @@ export fn dao_allowance(
         false,
     );
     let epoch_end = epoch_start + config.epoch_seconds;
-
     let epoch_win = if is_roll {
         let roll_start = new_epoch_start as Int;
         assert is_canonical_int(roll_start) & !(epoch_end > roll_start), InvalidEpochRoll;
@@ -253,30 +237,16 @@ export fn dao_allowance(
             time_conditions: [AssertBeforeSecondsAbsolute { seconds: epoch_end }],
         }
     };
-
     let payments_hash = tree_hash(payments);
-    let payout_ph = curry_tree_hash(
-        config.payout_mod_hash,
-        [tree_hash_atom(config.vault_ph), payments_hash],
-    );
-
-    let valid_cfg = ((config.treasury_id as Bytes).length == 32)
-        & ((config.council_id as Bytes).length == 32)
-        & ((config.payout_mod_hash as Bytes).length == 32)
-        & ((config.vault_ph as Bytes).length == 32)
-        & is_canonical_int(epoch_start)
-        & is_canonical_int(config.epoch_seconds)
-        & (config.epoch_seconds > 0)
-        & !(payments is nil);
+    let payout_ph = curry_tree_hash(config.payout_mod_hash, [tree_hash_atom(config.vault_ph), payments_hash]);
+    let valid_cfg = (config.treasury_id as Bytes).length == 32 & (config.council_id as Bytes).length == 32 & (config.payout_mod_hash as Bytes).length == 32 & (config.vault_ph as Bytes).length == 32 & is_canonical_int(epoch_start) & is_canonical_int(config.epoch_seconds) & config.epoch_seconds > 0 & !(payments is nil);
     assert valid_cfg, MisconfiguredAllowance;
-
     return [
         AssertMyAmount { amount: 1 },
         ReceiveMessage {
             mode: MSG_PUZZLE_TO_PUZZLE,
             message: sha256(
-                "chia-dao-v1-payout"
-                    + tree_hash_pair(tree_hash(asset), tree_hash_pair(payments_hash, H_NIL)),
+                "chia-dao-v1-payout" + tree_hash_pair(tree_hash(asset), tree_hash_pair(payments_hash, H_NIL)),
             ),
             sender: [singleton_puzzle_hash(config.council_id, council_inner_ph)],
         },

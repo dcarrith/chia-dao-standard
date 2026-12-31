@@ -48,14 +48,11 @@ export fn dao_member_lockup(
             args as VoteArgs,
         );
     }
-
     if action == ACTION_REVOKE {
         let rev = args as RevokeArgs;
-        return [RunTailCondition {
-            tail_reveal: rev.tail_reveal,
-            tail_solution: rev.tail_solution,
-        }];
+        return [
+            RunTailCondition { tail_reveal: rev.tail_reveal, tail_solution: rev.tail_solution },
+        ];
     }
-
     fail UnknownMemberLockupAction;
 }

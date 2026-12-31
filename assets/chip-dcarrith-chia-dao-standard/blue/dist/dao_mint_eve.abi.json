@@ -1,11 +1,12 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_mint_eve",
   "entrypoint": "dao_mint_eve",
   "abi_layout": "chia_standard",
   "mod_hash": "0x2e1c7da056417012976fc47712af4f2fcd1534ca643d7e34d9b882ff2b9f944c",
   "puzzle_bytes": 166,
+  "max_cost_ceiling": 25000000,
   "ast_nodes": {
     "atoms": 83,
     "pairs": 82
@@ -39,12 +40,26 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "mint_amount_positive"
     ],
     "crash_subsumed_guards_erased": [],
-    "totality_strict_ifs_lowered": 1
+    "totality_strict_ifs_lowered": 1,
+    "const_prefixes_coalesced": 0,
+    "translation_validation": {
+      "module": "dao_mint_eve",
+      "mod_hash": "0x2e1c7da056417012976fc47712af4f2fcd1534ca643d7e34d9b882ff2b9f944c",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "totality_lazy_to_strict_if",
+        "universal_negation_branch_inversion"
+      ],
+      "smt2_query_sha256": "0xab3f1b0eb5e9dfbcd3fa17156df771c14bf799f35a6250fbc2b425d40a6d1de3",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",

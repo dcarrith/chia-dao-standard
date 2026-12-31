@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "aether_mirror_slot",
   "entrypoint": "aether_mirror_slot",
   "abi_layout": "chia_standard",
-  "mod_hash": "0x507256cfab1418b9fbca660eb31b702228262b0ade27c5e933da7f1eaab13c82",
-  "puzzle_bytes": 1179,
+  "mod_hash": "0xf22b2ce952ac5757675960d23dfaf976c93972ffa4cd0d26230e801a4e3f61a0",
+  "puzzle_bytes": 1040,
   "ast_nodes": {
-    "atoms": 448,
-    "pairs": 447
+    "atoms": 438,
+    "pairs": 437
   },
   "curried_params": [
     {
@@ -54,17 +54,31 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "zero_mojo_slot_amount"
     ],
     "crash_subsumed_guards_erased": [],
-    "totality_strict_ifs_lowered": 0
+    "totality_strict_ifs_lowered": 0,
+    "const_prefixes_coalesced": 1,
+    "translation_validation": {
+      "module": "aether_mirror_slot",
+      "mod_hash": "0xf22b2ce952ac5757675960d23dfaf976c93972ffa4cd0d26230e801a4e3f61a0",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "variadic_sha256_const_prefix_coalescing",
+        "dual_eclass_small_preimage_digest_compression"
+      ],
+      "smt2_query_sha256": "0x6e2f9f86142193f61ccbf7d9662366893bad9247cdf9860f59ddf3351c21f8f6",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'aether_mirror_slot' (mod_hash 0x507256cfab14..) requiring capabilities [Coin.AssertPuzzleHash, Coin.AssertAmount, Msg.Receive, Ledger.CreateCoin, Ledger.Remark]",
+    "display_intent": "Execute verified Blue puzzle 'aether_mirror_slot' (mod_hash 0xf22b2ce952ac..) requiring capabilities [Coin.AssertPuzzleHash, Coin.AssertAmount, Msg.Receive, Ledger.CreateCoin, Ledger.Remark]",
     "permitted_ledger_actions": [
       "Coin.AssertPuzzleHash",
       "Coin.AssertAmount",

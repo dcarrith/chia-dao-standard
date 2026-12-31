@@ -9,16 +9,15 @@
 //   * Stateless fallback (`height == 255`): SLH-DSA (`k = 10` FORS trees of
 //     depth 13 + 5-layer hypertree of depth 9 with 35-chain WOTS+ checksum).
 // ===========================================================================
-
 inline const SHRINCS_Z48: Bytes = 0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 as Bytes;
 inline const SHRINCS_Z12: Bytes = 0x000000000000000000000000;
 
 inline fn shrincs_uint(bytes: Bytes) -> Int {
-    return ((0x00 + bytes) as Int) + 0;
+    return (0x00 + bytes) as Int + 0;
 }
 
 fn shrincs_be(n: Int, size: Int) -> Bytes {
-    let pad = SHRINCS_Z12 + (n as Bytes);
+    let pad = SHRINCS_Z12 + n as Bytes;
     return pad[pad.length - size..];
 }
 
@@ -30,7 +29,12 @@ fn shrincs_prefix(height: Int, index: Int, addr_type: Int) -> Bytes {
     return shrincs_be(height, 1) + shrincs_be(index, 8) + shrincs_be(addr_type, 1);
 }
 
-fn shrincs_address(prefix: Bytes, w1: Int, w2: Int, w3: Int) -> Bytes {
+fn shrincs_address(
+    prefix: Bytes,
+    w1: Int,
+    w2: Int,
+    w3: Int,
+) -> Bytes {
     return prefix + shrincs_be(w1, 4) + shrincs_be(w2, 4) + shrincs_be(w3, 4);
 }
 
@@ -39,7 +43,7 @@ inline fn shrincs_thash(seed: Bytes, address: Bytes, data: Bytes) -> Bytes {
 }
 
 inline fn shrincs_nibble(data: Bytes, i: Int) -> Int {
-    return (shrincs_byte_at(data, i >> 1) << inline if (i & 1) != 0 { 0 } else { -4 }) & 15;
+    return shrincs_byte_at(data, i >> 1) << (if (i & 1) != 0 { 0 } else { -4 }) & 15;
 }
 
 fn shrincs_nibble_sum(data: Bytes, i: Int, acc: Int) -> Int {
@@ -91,7 +95,16 @@ fn shrincs_wots(
         shrincs_nibble(digits, i),
         sig[i * 16..(i + 1) * 16],
     );
-    return shrincs_wots(seed, prefix, keypair, sig, digits, count, i + 1, tips + tip);
+    return shrincs_wots(
+        seed,
+        prefix,
+        keypair,
+        sig,
+        digits,
+        count,
+        i + 1,
+        tips + tip,
+    );
 }
 
 fn shrincs_merkle(
@@ -110,11 +123,7 @@ fn shrincs_merkle(
     let sibling = auth[height * 16..(height + 1) * 16];
     let next_h = height + 1;
     let next_idx = index >> 1;
-    let pair_bytes = if (index & 1) != 0 {
-        sibling + node
-    } else {
-        node + sibling
-    };
+    let pair_bytes = if (index & 1) != 0 { sibling + node } else { node + sibling };
     return shrincs_merkle(
         seed,
         prefix,
@@ -141,11 +150,7 @@ fn shrincs_fxmss_path(
     let sibling = auth[offset..offset + 16];
     let next_h = height + 1;
     let next_idx = index >> 1;
-    let pair_bytes = if (index & 1) != 0 {
-        sibling + node
-    } else {
-        node + sibling
-    };
+    let pair_bytes = if (index & 1) != 0 { sibling + node } else { node + sibling };
     return shrincs_fxmss_path(
         seed,
         next_h,
@@ -166,29 +171,19 @@ fn shrincs_stateful(
 ) -> Bytes
   fails { BadStatefulSigLength, BadWotsChecksum } {
     let depth = 255 - height;
-    let index_size = inline if depth > 64 { 8 } else { (depth + 7) >> 3 };
+    let index_size = if depth > 64 { 8 } else { depth + 7 >> 3 };
     let start = 17 + index_size;
     let index = shrincs_uint(sig[17..start]);
-    let cap_bits = inline if depth > 64 { 64 } else { depth };
-
-    assert (sig.length == (start + 514 + (depth * 16))) & ((1 << cap_bits) > index),
-        BadStatefulSigLength;
-
+    let cap_bits = if depth > 64 { 64 } else { depth };
+    assert sig.length == start + 514 + depth * 16 & 1 << cap_bits > index, BadStatefulSigLength;
     let r = sig[1..17];
     let leaf = shrincs_be(height, 1) + shrincs_be(index, 8);
     let inner = sha256(r + seed + sf_root + leaf + 0x0000 + sl_root + msg);
     let digest = sha256(r + seed + inner + leaf);
     let digits = sha256(
-        seed
-            + SHRINCS_Z48
-            + shrincs_prefix(height, index, 22)
-            + digest
-            + 0x00000000
-            + sig[start..start + 2],
+        seed + SHRINCS_Z48 + shrincs_prefix(height, index, 22) + digest + 0x00000000 + sig[start..start + 2],
     )[..16];
-
     assert shrincs_nibble_sum(digits, 0, 0) == 240, BadWotsChecksum;
-
     let tips = shrincs_wots(
         seed,
         shrincs_prefix(height, index, 16),
@@ -200,7 +195,14 @@ fn shrincs_stateful(
         "",
     );
     let node = shrincs_thash(seed, shrincs_prefix(height, index, 17) + SHRINCS_Z12, tips);
-    return shrincs_fxmss_path(seed, height, index, sig[start + 514..], 0, node);
+    return shrincs_fxmss_path(
+        seed,
+        height,
+        index,
+        sig[start + 514..],
+        0,
+        node,
+    );
 }
 
 fn shrincs_fors(
@@ -213,13 +215,9 @@ fn shrincs_fors(
     roots: Bytes,
 ) -> Bytes {
     if i == 10 {
-        return shrincs_thash(
-            seed,
-            shrincs_address(shrincs_prefix(0, tree, 4), leaf, 0, 0),
-            roots,
-        );
+        return shrincs_thash(seed, shrincs_address(shrincs_prefix(0, tree, 4), leaf, 0, 0), roots);
     }
-    let index = (i * 8192) + ((digest >> (13 * (9 - i))) & 8191);
+    let index = i * 8192 + (digest >> 13 * (9 - i) & 8191);
     let start = i * 224;
     let node = shrincs_thash(
         seed,
@@ -236,7 +234,15 @@ fn shrincs_fors(
         sig[start + 16..start + 224],
         node,
     );
-    return shrincs_fors(seed, tree, leaf, sig, digest, i + 1, roots + root);
+    return shrincs_fors(
+        seed,
+        tree,
+        leaf,
+        sig,
+        digest,
+        i + 1,
+        roots + root,
+    );
 }
 
 fn shrincs_hypertree(
@@ -263,11 +269,7 @@ fn shrincs_hypertree(
         0,
         "",
     );
-    let node = shrincs_thash(
-        seed,
-        shrincs_address(shrincs_prefix(layer, tree, 1), leaf, 0, 0),
-        tips,
-    );
+    let node = shrincs_thash(seed, shrincs_address(shrincs_prefix(layer, tree, 1), leaf, 0, 0), tips);
     let root = shrincs_merkle(
         seed,
         shrincs_prefix(layer, tree, 2),
@@ -278,7 +280,14 @@ fn shrincs_hypertree(
         sig[start + 560..start + 704],
         node,
     );
-    return shrincs_hypertree(seed, sig, layer + 1, tree >> 9, tree & 511, root);
+    return shrincs_hypertree(
+        seed,
+        sig,
+        layer + 1,
+        tree >> 9,
+        tree & 511,
+        root,
+    );
 }
 
 fn shrincs_stateless(
@@ -293,11 +302,26 @@ fn shrincs_stateless(
     let r = sig[1..17];
     let inner = sha256(r + seed + sl_root + 0x0000 + sf_root + msg);
     let digest = sha256(r + seed + inner + 0x00000000);
-    let tree = shrincs_uint(digest[17..22]) & 68_719_476_735;
+    let tree = shrincs_uint(digest[17..22]) & 68719476735;
     let leaf = shrincs_uint(digest[22..24]) & 511;
     let fors_digest = shrincs_uint(digest[..17]) >> 6;
-    let root = shrincs_fors(seed, tree, leaf, sig[17..2257], fors_digest, 0, "");
-    return shrincs_hypertree(seed, sig[2257..], 0, tree, leaf, root);
+    let root = shrincs_fors(
+        seed,
+        tree,
+        leaf,
+        sig[17..2257],
+        fors_digest,
+        0,
+        "",
+    );
+    return shrincs_hypertree(
+        seed,
+        sig[2257..],
+        0,
+        tree,
+        leaf,
+        root,
+    );
 }
 
 export fn shrincs_verify(public_key: PublicKey, message_hash: Bytes32, signature: Bytes) -> Any
@@ -309,18 +333,28 @@ export fn shrincs_verify(public_key: PublicKey, message_hash: Bytes32, signature
     RootMismatch
   } {
     let pk = public_key as Bytes;
-    assert (pk.length == 48) & ((message_hash as Bytes).length == 32) & (signature.length > 0),
-        BadShrincsInputs;
+    assert pk.length == 48 & (message_hash as Bytes).length == 32 & signature.length > 0, BadShrincsInputs;
     let seed = pk[..16];
     let sl_root = pk[16..32];
     let sf_root = pk[32..48];
     let height = shrincs_byte_at(signature, 0);
     if height == 255 {
-        assert shrincs_stateless(seed, sl_root, sf_root, message_hash, signature) == sl_root,
-            RootMismatch;
+        assert shrincs_stateless(
+            seed,
+            sl_root,
+            sf_root,
+            message_hash,
+            signature,
+        ) == sl_root, RootMismatch;
         return nil;
     }
-    assert shrincs_stateful(seed, sl_root, sf_root, message_hash, signature, height) == sf_root,
-        RootMismatch;
+    assert shrincs_stateful(
+        seed,
+        sl_root,
+        sf_root,
+        message_hash,
+        signature,
+        height,
+    ) == sf_root, RootMismatch;
     return nil;
 }

@@ -6,23 +6,27 @@
 // Combines Blood's static capability effects (`needs` / `fails`) and Z3 formal
 // verification with Rue's consensus-exact Chia puzzle ergonomics.
 // ===========================================================================
-
 export inline const SINGLETON_MOD_HASH: Bytes32 = 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f;
 export inline const SINGLETON_LAUNCHER_HASH: Bytes32 = 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9;
 export inline const CAT_MOD_HASH: Bytes32 = 0x37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a;
-
 export inline const SINGLETON_MOD_HASH_HASH: Bytes32 = tree_hash_atom(SINGLETON_MOD_HASH);
 export inline const SINGLETON_LAUNCHER_HASH_HASH: Bytes32 = tree_hash_atom(SINGLETON_LAUNCHER_HASH);
 export inline const CAT_MOD_HASH_HASH: Bytes32 = tree_hash_atom(CAT_MOD_HASH);
 export inline const H_NIL: Bytes32 = tree_hash_atom(nil);
 
 // CHIP-0025 message modes: 0b00SSSRRR (sender bits high, receiver bits low)
-export inline const MSG_COIN_TO_COIN: Int = SENDER_COIN | RECEIVER_COIN; // 0x3f
-export inline const MSG_PUZZLE_TO_COIN: Int = SENDER_PUZZLE | RECEIVER_COIN; // 0x17
-export inline const MSG_PUZZLE_TO_PUZZLE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE; // 0x12
-export inline const MSG_SUPPLY_MODE: Int = SENDER_PUZZLE | SENDER_AMOUNT | RECEIVER_PUZZLE; // 0x1a
-export inline const MSG_VOTE_MODE: Int = SENDER_COIN | RECEIVER_PUZZLE; // 0x3a
-export inline const MSG_REJECT_MODE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE | RECEIVER_AMOUNT; // 0x13
+export inline const MSG_COIN_TO_COIN: Int = SENDER_COIN | RECEIVER_COIN;
+// 0x3f
+export inline const MSG_PUZZLE_TO_COIN: Int = SENDER_PUZZLE | RECEIVER_COIN;
+// 0x17
+export inline const MSG_PUZZLE_TO_PUZZLE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE;
+// 0x12
+export inline const MSG_SUPPLY_MODE: Int = SENDER_PUZZLE | SENDER_AMOUNT | RECEIVER_PUZZLE;
+// 0x1a
+export inline const MSG_VOTE_MODE: Int = SENDER_COIN | RECEIVER_PUZZLE;
+// 0x3a
+export inline const MSG_REJECT_MODE: Int = SENDER_PUZZLE | RECEIVER_PUZZLE | RECEIVER_AMOUNT;
+// 0x13
 
 // Singleton v1.1 melt magic & CAT2 TAIL-reveal magic amount (-113)
 export inline const SINGLETON_MELT_AMOUNT: Int = -113;
@@ -131,5 +135,5 @@ export inline fn max2(a: Int, b: Int) -> Int {
 }
 
 export inline fn is_canonical_int(x: Int) -> Bool {
-    return (0 + x) == x;
+    return 0 + x == x;
 }

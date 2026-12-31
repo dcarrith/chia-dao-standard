@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "aether_registry_singleton",
   "entrypoint": "aether_registry_singleton",
   "abi_layout": "chia_standard",
-  "mod_hash": "0xea820b54c2276d447d58baf74ad8022513ee32fb147c5277c1f8674ea6d851fa",
-  "puzzle_bytes": 3398,
+  "mod_hash": "0xec58a3f9ad06b0ff73c88ea529cf712c2b1454e17c28393f38c9703c4ef4085a",
+  "puzzle_bytes": 3265,
   "ast_nodes": {
-    "atoms": 1324,
-    "pairs": 1323
+    "atoms": 1314,
+    "pairs": 1313
   },
   "curried_params": [
     {
@@ -63,7 +63,7 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "slot_bond_accounting",
       "aether_registry_singleton::args_is_RegisterArgs_crash_subsumption",
@@ -79,12 +79,26 @@
       "aether_registry_singleton::args_is_EvictArgs_crash_subsumption",
       "aether_registry_singleton::rw_is_NeighborWitness_crash_subsumption"
     ],
-    "totality_strict_ifs_lowered": 0
+    "totality_strict_ifs_lowered": 0,
+    "const_prefixes_coalesced": 1,
+    "translation_validation": {
+      "module": "aether_registry_singleton",
+      "mod_hash": "0xec58a3f9ad06b0ff73c88ea529cf712c2b1454e17c28393f38c9703c4ef4085a",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "variadic_sha256_const_prefix_coalescing",
+        "dual_eclass_small_preimage_digest_compression"
+      ],
+      "smt2_query_sha256": "0x4f60b607cf60819b4edea2e8efad926a72ddddae5535febcf22a0fb60fcabe3e",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'aether_registry_singleton' (mod_hash 0xea820b54c227..) requiring capabilities [Coin.AssertAmount, Time.Assert, Sig.AggSigMe, Msg.Send, Msg.Receive, Ledger.CreateCoin, Ledger.Remark]",
+    "display_intent": "Execute verified Blue puzzle 'aether_registry_singleton' (mod_hash 0xec58a3f9ad06..) requiring capabilities [Coin.AssertAmount, Time.Assert, Sig.AggSigMe, Msg.Send, Msg.Receive, Ledger.CreateCoin, Ledger.Remark]",
     "permitted_ledger_actions": [
       "Coin.AssertAmount",
       "Time.Assert",

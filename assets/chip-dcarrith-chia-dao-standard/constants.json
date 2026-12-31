@@ -5,9 +5,9 @@
   "chia_blockchain_version": ">=2.7.4",
   "chialisp_compiler_version": "0.7.0 (*standard-cl-26*)",
   "rue_compiler_version": "0.13.1",
-  "blue_compiler_version": "0.6.0",
+  "blue_compiler_version": "0.7.0",
   "default_dao_compiler": "rue",
-  "last_updated": "2026-12-21",
+  "last_updated": "2026-12-30",
   "mojos_per_xch": 1000000000000,
   "cat_decimal_places": 3,
   "mojos_per_cat": 1000,
@@ -53,21 +53,96 @@
     "imt_empty_leaf_node": "0x981fc8d471a8b01932e384ac1cd0a062c4db2c0e1358619a83d167f5e84e6a17"
   },
   "params_layout": [
-    { "index": 0, "name": "TREASURY_ID", "type": "bytes32", "description": "Singleton launcher coin ID of dao_treasury" },
-    { "index": 1, "name": "PROPOSAL_MOD_HASH", "type": "bytes32", "description": "Uncurried module hash of dao_proposal" },
-    { "index": 2, "name": "LOCKUP_MOD_HASH", "type": "bytes32", "description": "Uncurried module hash of dao_vote_lockup or dao_member_lockup" },
-    { "index": 3, "name": "GOV_TAIL_HASH", "type": "bytes32", "description": "CAT2 TAIL hash (asset ID) of governance or membership token" },
-    { "index": 4, "name": "MAX_LOCK_BLOCKS", "type": "uint", "description": "Maximum vote lockup horizon and late-finalization deadline in all-blocks" },
-    { "index": 5, "name": "VAULT_PH", "type": "bytes32", "description": "Curried puzzle hash of p2_dao_vault(MOD_HASH, TREASURY_ID)" },
-    { "index": 6, "name": "GUARDIAN_ID", "type": "bytes32_or_nil", "description": "Singleton launcher ID of guardian council, or () if disabled" },
-    { "index": 7, "name": "GUARDIAN_SUNSET", "type": "uint", "description": "Unix timestamp at/after which guardian veto expires (ASSERT_BEFORE_SECONDS_ABSOLUTE)" },
-    { "index": 8, "name": "QUORUM", "type": "uint", "description": "Minimum absolute turnout (YES + NO + ABSTAIN) required to queue" },
-    { "index": 9, "name": "PASS_BPS", "type": "uint_1_10000", "description": "Approval threshold in basis points: YES * 10000 >= (YES + NO) * PASS_BPS" },
-    { "index": 10, "name": "MIN_REVIEW_BLOCKS", "type": "uint", "description": "Minimum blocks between proposal birth height and VOTING_START" },
-    { "index": 11, "name": "MIN_VOTING_BLOCKS", "type": "uint", "description": "Minimum blocks between VOTING_START and VOTING_END" },
-    { "index": 12, "name": "TIMELOCK_SECONDS", "type": "uint", "description": "Mandatory delay in seconds after queuing before execution (ASSERT_SECONDS_RELATIVE)" },
-    { "index": 13, "name": "EXECUTION_WINDOW_SECONDS", "type": "uint", "description": "Grace window in seconds after TIMELOCK_SECONDS before queued proposal expires" },
-    { "index": 14, "name": "PROPOSAL_BOND", "type": "odd_uint", "description": "Odd mojo bond locked in proposal singleton (refunded on pass/expire/late-finalize, forfeited on fail/veto/reject)" }
+    {
+      "index": 0,
+      "name": "TREASURY_ID",
+      "type": "bytes32",
+      "description": "Singleton launcher coin ID of dao_treasury"
+    },
+    {
+      "index": 1,
+      "name": "PROPOSAL_MOD_HASH",
+      "type": "bytes32",
+      "description": "Uncurried module hash of dao_proposal"
+    },
+    {
+      "index": 2,
+      "name": "LOCKUP_MOD_HASH",
+      "type": "bytes32",
+      "description": "Uncurried module hash of dao_vote_lockup or dao_member_lockup"
+    },
+    {
+      "index": 3,
+      "name": "GOV_TAIL_HASH",
+      "type": "bytes32",
+      "description": "CAT2 TAIL hash (asset ID) of governance or membership token"
+    },
+    {
+      "index": 4,
+      "name": "MAX_LOCK_BLOCKS",
+      "type": "uint",
+      "description": "Maximum vote lockup horizon and late-finalization deadline in all-blocks"
+    },
+    {
+      "index": 5,
+      "name": "VAULT_PH",
+      "type": "bytes32",
+      "description": "Curried puzzle hash of p2_dao_vault(MOD_HASH, TREASURY_ID)"
+    },
+    {
+      "index": 6,
+      "name": "GUARDIAN_ID",
+      "type": "bytes32_or_nil",
+      "description": "Singleton launcher ID of guardian council, or () if disabled"
+    },
+    {
+      "index": 7,
+      "name": "GUARDIAN_SUNSET",
+      "type": "uint",
+      "description": "Unix timestamp at/after which guardian veto expires (ASSERT_BEFORE_SECONDS_ABSOLUTE)"
+    },
+    {
+      "index": 8,
+      "name": "QUORUM",
+      "type": "uint",
+      "description": "Minimum absolute turnout (YES + NO + ABSTAIN) required to queue"
+    },
+    {
+      "index": 9,
+      "name": "PASS_BPS",
+      "type": "uint_1_10000",
+      "description": "Approval threshold in basis points: YES * 10000 >= (YES + NO) * PASS_BPS"
+    },
+    {
+      "index": 10,
+      "name": "MIN_REVIEW_BLOCKS",
+      "type": "uint",
+      "description": "Minimum blocks between proposal birth height and VOTING_START"
+    },
+    {
+      "index": 11,
+      "name": "MIN_VOTING_BLOCKS",
+      "type": "uint",
+      "description": "Minimum blocks between VOTING_START and VOTING_END"
+    },
+    {
+      "index": 12,
+      "name": "TIMELOCK_SECONDS",
+      "type": "uint",
+      "description": "Mandatory delay in seconds after queuing before execution (ASSERT_SECONDS_RELATIVE)"
+    },
+    {
+      "index": 13,
+      "name": "EXECUTION_WINDOW_SECONDS",
+      "type": "uint",
+      "description": "Grace window in seconds after TIMELOCK_SECONDS before queued proposal expires"
+    },
+    {
+      "index": 14,
+      "name": "PROPOSAL_BOND",
+      "type": "odd_uint",
+      "description": "Odd mojo bond locked in proposal singleton (refunded on pass/expire/late-finalize, forfeited on fail/veto/reject)"
+    }
   ],
   "chip0025_message_modes": {
     "0x3a": {
@@ -114,7 +189,10 @@
     "escrow_clawback_cancel": "chia-dao-v1-escrow-cancel"
   },
   "treasury_payload_allowlist": {
-    "allowed_opcodes": ["0x01 (REMARK)", "0x42 (SEND_MESSAGE mode 0x12 or 0x17 to 32-byte receiver, 4-element form)"],
+    "allowed_opcodes": [
+      "0x01 (REMARK)",
+      "0x42 (SEND_MESSAGE mode 0x12 or 0x17 to 32-byte receiver, 4-element form)"
+    ],
     "rejected_examples": [
       "0x33 / non-canonical 0x0033 (CREATE_COIN)",
       "0x42 mode 0x1a or 0x13 (reserved supply/reject channels)",
@@ -188,21 +266,21 @@
       "aether_registry_singleton": "0x689f88f0d2fd684931865713028fa2556ba08ff237c1140becc62447d4632fe0"
     },
     "blue": {
-      "dao_treasury": "0x1e8db1ab6dfb2cc735908205412901d5f2921ee6ee5f556d357e3290b658cc64",
-      "dao_proposal": "0x73c38a69e156ca8a7812398b9c17b790b72a9aee0ffd7c7dc464357a61e73bc6",
-      "dao_vote_lockup": "0xc4ce139969451e2ec112f512a7206cc4078fe7160e8b31fbf0d3e254267b6d3d",
-      "dao_member_lockup": "0x650be14e1d2200354ec0280abee5d58af8f416b222d1e11977f5da5124e8c3f1",
+      "dao_treasury": "0x96eb3da6909673125b5d4563649a87a80458fea668104ec2889cc6465bb0d362",
+      "dao_proposal": "0x5da3e1c93e13346382eee06aaab1c589a20156a8d49a8c7ca6de03828d316d3b",
+      "dao_vote_lockup": "0x472ddaacf97973836231defb32d9f46043e5b781bf25afac8acb23f794af7f07",
+      "dao_member_lockup": "0xc079cb0dba16491a880667134fe3b4fd9f01bef158f18b7f5f145100b3124143",
       "dao_council": "0x895244728e5591f24b992bbb3b24c0983a72d2023cf0d5f8765fd9a967abaf41",
-      "p2_dao_vault": "0x6648cdb4f1d93d890e6bb5027b17f1ac2a91003f788a6a5f4ec1ea696eaff768",
+      "p2_dao_vault": "0x3e189b578c49db66728bab7880aabeb918f0e9807aa3e607b4f1eab940f3f795",
       "dao_vault_payout": "0xe97492b6d6827cba40999515349aea23174555ea2bfc8fb68bbb22c1f6c1ae09",
-      "dao_gov_tail": "0xe213a12cdafa82345895074db4d1949d293c1d2c39804e1cce697a6544cff7e4",
+      "dao_gov_tail": "0x390f0404e8ea683122ddff833841c7933b4d49af69dd83395670eb02df4165fc",
       "dao_mint_eve": "0x2e1c7da056417012976fc47712af4f2fcd1534ca643d7e34d9b882ff2b9f944c",
-      "dao_allowance": "0x93ea1df142c46fcd65d4c7a96850cc8decbefda62714324d5dec6fc6c9599e68",
-      "dao_registry": "0xe4965fcbc13f02dba4ec82e9e1f5abd65ec92572e26537f3d079fc389c743d0f",
-      "dao_escrow": "0x324396a4c4f14dd3667874291b7affbe0e583a9cfdf1d2823e97f82df8c93260",
+      "dao_allowance": "0x7ab8c20264ee4a7f6fb201fb71fc206b78bbbfe64db77a8abe1ff5ba96b94a6b",
+      "dao_registry": "0x511078c9aeb78cbfaadaec0e9dd1d72e9fcd577b5053db864dfbffcb07c3a4e8",
+      "dao_escrow": "0x08c21ff8eb1e2bee614588509dc54b1793a263ef694ce18eaa7ab896a2168d0d",
       "dao_shrincs_member": "0xd4186165e7da66ba7a60cb385bb30826587d48e89b4d2dfe9419e3abbb7ded82",
-      "aether_mirror_slot": "0x507256cfab1418b9fbca660eb31b702228262b0ade27c5e933da7f1eaab13c82",
-      "aether_registry_singleton": "0xea820b54c2276d447d58baf74ad8022513ee32fb147c5277c1f8674ea6d851fa"
+      "aether_mirror_slot": "0xf22b2ce952ac5757675960d23dfaf976c93972ffa4cd0d26230e801a4e3f61a0",
+      "aether_registry_singleton": "0xec58a3f9ad06b0ff73c88ea529cf712c2b1454e17c28393f38c9703c4ef4085a"
     }
   },
   "daether_network_constants": {

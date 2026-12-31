@@ -1,11 +1,12 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_vault_payout",
   "entrypoint": "dao_vault_payout",
   "abi_layout": "chia_standard",
   "mod_hash": "0xe97492b6d6827cba40999515349aea23174555ea2bfc8fb68bbb22c1f6c1ae09",
   "puzzle_bytes": 232,
+  "max_cost_ceiling": 30000000,
   "ast_nodes": {
     "atoms": 116,
     "pairs": 115
@@ -40,12 +41,26 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "no_value_skimming"
     ],
     "crash_subsumed_guards_erased": [],
-    "totality_strict_ifs_lowered": 2
+    "totality_strict_ifs_lowered": 2,
+    "const_prefixes_coalesced": 0,
+    "translation_validation": {
+      "module": "dao_vault_payout",
+      "mod_hash": "0xe97492b6d6827cba40999515349aea23174555ea2bfc8fb68bbb22c1f6c1ae09",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "totality_lazy_to_strict_if",
+        "universal_negation_branch_inversion"
+      ],
+      "smt2_query_sha256": "0x0d2b45e45c92ae75f6cc84f8fa160f446f490bb70689ad34aa675390c5833d62",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",

@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_gov_tail",
   "entrypoint": "dao_gov_tail",
   "abi_layout": "chia_standard",
-  "mod_hash": "0xe213a12cdafa82345895074db4d1949d293c1d2c39804e1cce697a6544cff7e4",
-  "puzzle_bytes": 653,
+  "mod_hash": "0x390f0404e8ea683122ddff833841c7933b4d49af69dd83395670eb02df4165fc",
+  "puzzle_bytes": 528,
   "ast_nodes": {
-    "atoms": 184,
-    "pairs": 183
+    "atoms": 198,
+    "pairs": 197
   },
   "curried_params": [
     {
@@ -39,17 +39,31 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "eve_vs_cat_supply_delta"
     ],
     "crash_subsumed_guards_erased": [],
-    "totality_strict_ifs_lowered": 0
+    "totality_strict_ifs_lowered": 0,
+    "const_prefixes_coalesced": 1,
+    "translation_validation": {
+      "module": "dao_gov_tail",
+      "mod_hash": "0x390f0404e8ea683122ddff833841c7933b4d49af69dd83395670eb02df4165fc",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "variadic_sha256_const_prefix_coalescing",
+        "dual_eclass_small_preimage_digest_compression"
+      ],
+      "smt2_query_sha256": "0xcb41bc61c446f8881efa509a784c8cd7256da53d667d3a43c9be8b743e7b14a6",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'dao_gov_tail' (mod_hash 0xe213a12cdafa..) requiring capabilities [Msg.Receive]",
+    "display_intent": "Execute verified Blue puzzle 'dao_gov_tail' (mod_hash 0x390f0404e8ea..) requiring capabilities [Msg.Receive]",
     "permitted_ledger_actions": [
       "Msg.Receive"
     ]

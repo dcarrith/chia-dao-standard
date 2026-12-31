@@ -5,7 +5,6 @@
 // automatic destination-passing `needs` condition fusion, and loop-invariant
 // improper-tail sharing.
 // ===========================================================================
-
 export struct PayoutSpec {
     puzzle_hash: Bytes32,
     amount: Int,
@@ -19,11 +18,7 @@ verify no_value_skimming(my_amount: Int, total_paid: Int, remaining: Int) {
     assert total_paid + (if remaining != 0 { remaining } else { 0 }) == my_amount;
 }
 
-fn pay_loop(
-    change_ph: Bytes32,
-    payments: List<PayoutSpec>,
-    remaining: Int,
-) -> List<Condition>
+fn pay_loop(change_ph: Bytes32, payments: List<PayoutSpec>, remaining: Int) -> List<Condition>
   needs { Ledger.CreateCoin }
   fails { NonPositiveAmount, InsufficientFunds } {
     if payments is nil {
@@ -33,30 +28,61 @@ fn pay_loop(
         }
         return nil;
     }
-
     let item = payments.first;
     assert item.amount > 0, NonPositiveAmount;
-
     emit CreateCoin {
         puzzle_hash: item.puzzle_hash,
         amount: item.amount,
-        memos: if item.memos is nil {
-            nil
-        } else {
-            Memos { value: item.memos }
-        },
+        memos: if item.memos is nil { nil } else { Memos { value: item.memos } },
     };
-
     return pay_loop(change_ph, payments.rest, remaining - item.amount);
 }
 
 #[puzzle]
+#[max_cost(30000000)]
 export fn dao_vault_payout(
     #[curried] change_ph: Bytes32,
     #[curried] payments: List<PayoutSpec>,
     my_amount: Int,
-) needs { Coin.AssertAmount, Ledger.CreateCoin }
+)
+  needs { Coin.AssertAmount, Ledger.CreateCoin }
   fails { NonPositiveAmount, InsufficientFunds } {
     emit AssertMyAmount { amount: my_amount };
     return pay_loop(change_ph, payments, my_amount);
+}
+
+#[max_cost(60000)]
+test payout_split_with_change_conserves_mojos() {
+    let conds = dao_vault_payout(
+        0x1111111111111111111111111111111111111111111111111111111111111111,
+        [
+            PayoutSpec {
+                puzzle_hash: 0x2222222222222222222222222222222222222222222222222222222222222222,
+                amount: 600,
+                memos: nil,
+            },
+            PayoutSpec {
+                puzzle_hash: 0x3333333333333333333333333333333333333333333333333333333333333333,
+                amount: 250,
+                memos: nil,
+            },
+        ],
+        1000,
+    );
+    assert !(conds is nil);
+}
+
+#[should_fail]
+test payout_exceeding_vault_balance_traps() {
+    let _conds = dao_vault_payout(
+        0x1111111111111111111111111111111111111111111111111111111111111111,
+        [
+            PayoutSpec {
+                puzzle_hash: 0x2222222222222222222222222222222222222222222222222222222222222222,
+                amount: 1001,
+                memos: nil,
+            },
+        ],
+        1000,
+    );
 }

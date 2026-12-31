@@ -6,7 +6,7 @@ benchmark_3way_dao.py
 `CHIP-dcarrith-chia-dao-standard` (`chia-dao-v1` + `DAETHER-CDN-v1.0`):
   1. Opus Chialisp 26 (`opus/*.clsp`, compiled via `chialisp 0.7.0` `*standard-cl-26*`)
   2. Rue `0.13.1`     (`rue/puzzles/*.rue`, compiled via `rue-cli v0.13.1`)
-  3. Blue `0.6.0`     (`blue/puzzles/*.blue`, compiled via `blue-cli v0.6.0` Z3 + Two-Sorted E-Graph + `(CODE . POOL)` Pair-Slot Threading)
+  3. Blue `0.7.0`     (`blue/puzzles/*.blue`, compiled via `blue-cli v0.7.0` Z3 + Two-Sorted E-Graph + Unified `Q_CURRY` + `(CODE . POOL)` Pair-Slot Threading)
 
 Measures:
   - Per-module compile latency (ms), compiled CLVM bytecode size (bytes), atom/pair count, tree depth, and `mod_hash` across all 13 core `chia-dao-v1` puzzles (+ 2 `aether_*` puzzles = 15/15 total).
@@ -135,7 +135,7 @@ def compile_all_three(runs: int = 3) -> tuple[dict[str, Any], dict[str, Any], di
                 "prog": rue_prog,
             }
 
-            # 3. Blue 0.6.0
+            # 3. Blue 0.7.0
             blue_src = BLUE_DIR / "puzzles" / f"{name}.blue"
             t2 = time.perf_counter()
             for _ in range(runs):
@@ -278,7 +278,7 @@ def main() -> None:
         "toolchains": {
             "opus": "chialisp 0.7.0 (*standard-cl-26*)",
             "rue": "rue-cli 0.13.1 (clvmr 0.22.0 HIR/LIR optimizer)",
-            "blue": "blue-cli 0.6.0 (Blood + Rue synthesis: Z3 SMT verify + Two-Sorted E-Graph + (CODE . POOL) Pair-Slot Threading)",
+            "blue": "blue-cli 0.7.0 (Blood + Rue synthesis: Z3 SMT verify + Two-Sorted E-Graph + Unified Q_CURRY + (CODE . POOL) Pair-Slot Threading)",
         },
         "summary": {
             "core13OpusBytes": core13_opus_b,
@@ -314,16 +314,16 @@ def main() -> None:
     (BLUE_DIR / "benchmark_3way.json").write_text(json.dumps(report, indent=2) + "\n")
 
     md = [
-        "# Chia DAO Standard (`chia-dao-v1`) — 3-Way Compiler Benchmark: Opus Chialisp 26 vs. Rue `0.13.1` vs. Blue `0.6.0`",
+        "# Chia DAO Standard (`chia-dao-v1`) — 3-Way Compiler Benchmark: Opus Chialisp 26 vs. Rue `0.13.1` vs. Blue `0.7.0`",
         "",
         f"- **Generated:** `{generated_at}`",
         "- **Opus Toolchain:** `chialisp 0.7.0` (`*standard-cl-26*`)",
         "- **Rue Toolchain:** `rue-cli v0.13.1` (`clvmr 0.22.0` HIR/LIR optimizer)",
-        "- **Blue Toolchain:** `blue-cli v0.6.0` (Blood capability/linear safety + Z3 SMT `verify` + Two-Sorted E-Graph + Zero-Allocation `(CODE . POOL)` Pair-Slot Threading)",
+        "- **Blue Toolchain:** `blue-cli v0.7.0` (Blood capability/linear safety + Z3 SMT `verify` & Translation Validation + Two-Sorted E-Graph + Unified `Q_CURRY` + `(CODE . POOL)` Pair-Slot Threading)",
         "",
         "## 1. Suite Summary",
         "",
-        "| Metric | Opus Chialisp 26 | Rue `0.13.1` | Blue `0.6.0` | Blue vs. Opus | Blue vs. Rue |",
+        "| Metric | Opus Chialisp 26 | Rue `0.13.1` | Blue `0.7.0` | Blue vs. Opus | Blue vs. Rue |",
         "| :--- | :---: | :---: | :---: | :---: | :---: |",
         f"| **Consensus & Attack Suites (`chia_rs` `MEMPOOL_MODE`)** | `140 / 140 PASS` | `140 / 140 PASS` | **`140 / 140 PASS`** | `100% Parity` | `100% Parity` |",
         f"| **13 Core `chia-dao-v1` Bytecode Total** | `{core13_opus_b:,} B` | `{core13_rue_b:,} B` | **`{core13_blue_b:,} B`** | **`{report['summary']['core13BlueVsOpusBytesPct']:+.2f}%`** | `{report['summary']['core13BlueVsRueBytesPct']:+.2f}%` |",

@@ -1,6 +1,6 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_council",
   "entrypoint": "dao_council",
   "abi_layout": "chia_standard",
@@ -45,7 +45,7 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "threshold_m_of_n_bounds",
       "walk::leaf_is_RevealedLeaf_crash_subsumption"
@@ -53,7 +53,19 @@
     "crash_subsumed_guards_erased": [
       "walk::leaf_is_RevealedLeaf_crash_subsumption"
     ],
-    "totality_strict_ifs_lowered": 0
+    "totality_strict_ifs_lowered": 0,
+    "const_prefixes_coalesced": 0,
+    "translation_validation": {
+      "module": "dao_council",
+      "mod_hash": "0x895244728e5591f24b992bbb3b24c0983a72d2023cf0d5f8765fd9a967abaf41",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization"
+      ],
+      "smt2_query_sha256": "0xc4beac791f6817143f401a642771d4cabcfd3364b4de95576935d3e996475075",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",

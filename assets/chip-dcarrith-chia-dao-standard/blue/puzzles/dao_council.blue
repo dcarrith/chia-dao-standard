@@ -4,7 +4,6 @@
 // Supports all CHIP-0043 (MIPS) member puzzles (BLS, secp256r1/passkey,
 // secp256k1, singleton, and post-quantum `dao_shrincs_member`).
 // ===========================================================================
-
 export struct RevealedLeaf {
     tag: nil = nil,
     member_puzzle: fn(delegated_ph: Bytes32, ...member_solution: Any) -> List<Condition>,
@@ -29,15 +28,10 @@ fn walk(dph: Bytes32, node: Any, acc_conds: List<Condition>) -> WalkResult
     if node is Bytes {
         let node_b = node as Bytes;
         if node_b.length == 32 {
-            return WalkResult {
-                root_hash: node as Bytes32,
-                signer_count: 0,
-                member_conditions: acc_conds,
-            };
+            return WalkResult { root_hash: node as Bytes32, signer_count: 0, member_conditions: acc_conds };
         }
         fail BadPrunedNode;
     }
-
     let pair = node as (Any, Any);
     if pair.first is nil {
         let leaf = node as RevealedLeaf;
@@ -49,7 +43,6 @@ fn walk(dph: Bytes32, node: Any, acc_conds: List<Condition>) -> WalkResult
             member_conditions: [...conds, ...acc_conds],
         };
     }
-
     let right_res = walk(dph, pair.rest, acc_conds);
     let left_res = walk(dph, pair.first, right_res.member_conditions);
     return WalkResult {
@@ -70,9 +63,6 @@ export fn dao_council(
   fails { BadPrunedNode, ThresholdNotMet } {
     let dph = tree_hash(delegated_puzzle);
     let res = walk(dph, member_proof, delegated_puzzle(...delegated_solution));
-
-    assert (res.root_hash == members_root) & (m > 0) & !(m > res.signer_count),
-        ThresholdNotMet;
-
+    assert res.root_hash == members_root & m > 0 & !(m > res.signer_count), ThresholdNotMet;
     return res.member_conditions;
 }

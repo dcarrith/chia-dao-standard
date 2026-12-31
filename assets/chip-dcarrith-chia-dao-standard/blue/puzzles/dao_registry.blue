@@ -8,7 +8,8 @@ import dao_lib::*;
 import dao_mint_eve::MintOutput;
 
 inline const DEPTH: Int = 32;
-inline const MAX_SIZE: Int = 4294967296; // 2^32
+inline const MAX_SIZE: Int = 4294967296;
+// 2^32
 inline const EMPTY_NODE: Bytes32 = 0x981fc8d471a8b01932e384ac1cd0a062c4db2c0e1358619a83d167f5e84e6a17;
 inline const OP_ENROLL: Int = 1;
 inline const OP_REVOKE: Int = 2;
@@ -82,7 +83,12 @@ verify imt_size_monotonic_on_enroll(size: Int, low_idx: Int) {
     assert size + 1 > low_idx + 1;
 }
 
-fn self_inner_ph(mod_hash: Bytes32, config: RegistryConfig, root: Bytes32, size: Int) -> Bytes32 {
+fn self_inner_ph(
+    mod_hash: Bytes32,
+    config: RegistryConfig,
+    root: Bytes32,
+    size: Int,
+) -> Bytes32 {
     return curry_tree_hash(
         mod_hash,
         [
@@ -98,7 +104,12 @@ inline fn leaf_node(leaf: ImtLeaf) -> Bytes32 {
     return tree_hash_atom(tree_hash(leaf));
 }
 
-fn fold_path(node: Bytes32, idx: Int, path: List<Bytes32>, depth: Int) -> Bytes32
+fn fold_path(
+    node: Bytes32,
+    idx: Int,
+    path: List<Bytes32>,
+    depth: Int,
+) -> Bytes32
   fails { BadMerkleProof } {
     if path is nil {
         if depth == DEPTH {
@@ -108,17 +119,13 @@ fn fold_path(node: Bytes32, idx: Int, path: List<Bytes32>, depth: Int) -> Bytes3
     }
     let sib = path.first;
     assert (sib as Bytes).length == 32, BadMerkleProof;
-    let parent = if (idx & 1) != 0 {
-        tree_hash_pair(sib, node)
-    } else {
-        tree_hash_pair(node, sib)
-    };
+    let parent = if (idx & 1) != 0 { tree_hash_pair(sib, node) } else { tree_hash_pair(node, sib) };
     return fold_path(parent, idx >>> 1, path.rest, depth + 1);
 }
 
 fn path_root(node: Bytes32, idx: Int, path: List<Bytes32>) -> Bytes32
   fails { BadMerkleProof } {
-    if is_canonical_int(idx) & !(0 > idx) & (MAX_SIZE > idx) {
+    if is_canonical_int(idx) & !(0 > idx) & MAX_SIZE > idx {
         return fold_path(node, idx, path, 0);
     }
     fail BadMerkleProof;
@@ -142,13 +149,7 @@ fn attest(
         return [
             AggSigUnsafe {
                 public_key: config.issuer_pk,
-                message: sha256(
-                    "chia-dao-v1-attest"
-                        + config.treasury_id
-                        + nullifier
-                        + (pk as Bytes)
-                        + (epoch as Bytes),
-                ),
+                message: sha256("chia-dao-v1-attest" + config.treasury_id + nullifier + pk as Bytes + epoch as Bytes),
             },
             ...sigs,
         ];
@@ -190,30 +191,24 @@ fn process(
     UnknownRegistryOp
   } {
     if ops is nil {
-        return ProcessState { left: ProcessLeft { root, size, outputs }, n_mints, revokes, sigs };
+        return ProcessState {
+            left: ProcessLeft { root, size, outputs },
+            n_mints,
+            revokes,
+            sigs,
+        };
     }
-
     let head = ops.first as (Int, Any);
     let kind = head.first;
-
     if kind == OP_ENROLL {
         let op = ops.first as EnrollOp;
         let lv = op.low_leaf.value as Bytes;
         let ln = op.low_leaf.next;
-        let upper_ok = (ln is nil) || ((ln as Bytes) > (op.nullifier as Bytes));
-        let valid_low = ((op.nullifier as Bytes).length == 32)
-                & ((op.pubkey as Bytes).length == 48)
-                & (size > op.low_idx)
-                & ((op.nullifier as Bytes) > lv)
-            && upper_ok
-            && (path_root(leaf_node(op.low_leaf), op.low_idx, op.low_path) == root);
+        let upper_ok = ln is nil || ln as Bytes > op.nullifier as Bytes;
+        let valid_low = (op.nullifier as Bytes).length == 32 & (op.pubkey as Bytes).length == 48 & size > op.low_idx & op.nullifier as Bytes > lv && upper_ok && path_root(leaf_node(op.low_leaf), op.low_idx, op.low_path) == root;
         assert valid_low, InvalidEnroll;
         let root1 = path_root(
-            leaf_node(ImtLeaf {
-                value: op.low_leaf.value,
-                next: op.nullifier,
-                data: op.low_leaf.data,
-            }),
+            leaf_node(ImtLeaf { value: op.low_leaf.value, next: op.nullifier, data: op.low_leaf.data }),
             op.low_idx,
             op.low_path,
         );
@@ -236,27 +231,22 @@ fn process(
             [out, ...outputs],
             n_mints + 1,
             revokes,
-            attest(config, op.nullifier, op.pubkey, 0, sigs),
+            attest(
+                config,
+                op.nullifier,
+                op.pubkey,
+                0,
+                sigs,
+            ),
         );
     }
-
     if kind == OP_REVOKE {
         let op = ops.first as RevokeOp;
-        let cur_leaf = ImtLeaf {
-            value: op.nullifier,
-            next: op.next,
-            data: [1, op.pubkey, op.epoch],
-        };
-        let valid_rev = ((op.votes_hash as Bytes).length == 32)
-                & (size > op.idx)
-            && (path_root(leaf_node(cur_leaf), op.idx, op.path) == root);
+        let cur_leaf = ImtLeaf { value: op.nullifier, next: op.next, data: [1, op.pubkey, op.epoch] };
+        let valid_rev = (op.votes_hash as Bytes).length == 32 & size > op.idx && path_root(leaf_node(cur_leaf), op.idx, op.path) == root;
         assert valid_rev, InvalidRevoke;
         let new_root = path_root(
-            leaf_node(ImtLeaf {
-                value: op.nullifier,
-                next: op.next,
-                data: [nil, op.votes_hash, op.epoch],
-            }),
+            leaf_node(ImtLeaf { value: op.nullifier, next: op.next, data: [nil, op.votes_hash, op.epoch] }),
             op.idx,
             op.path,
         );
@@ -272,25 +262,14 @@ fn process(
             sigs,
         );
     }
-
     if kind == OP_REENROLL {
         let op = ops.first as ReenrollOp;
         let new_epoch = op.epoch + 1;
-        let revoked_leaf = ImtLeaf {
-            value: op.nullifier,
-            next: op.next,
-            data: [nil, op.votes_hash, op.epoch],
-        };
-        let valid_re = ((op.new_pubkey as Bytes).length == 48)
-                & (size > op.idx)
-            && (path_root(leaf_node(revoked_leaf), op.idx, op.path) == root);
+        let revoked_leaf = ImtLeaf { value: op.nullifier, next: op.next, data: [nil, op.votes_hash, op.epoch] };
+        let valid_re = (op.new_pubkey as Bytes).length == 48 & size > op.idx && path_root(leaf_node(revoked_leaf), op.idx, op.path) == root;
         assert valid_re, InvalidReenroll;
         let new_root = path_root(
-            leaf_node(ImtLeaf {
-                value: op.nullifier,
-                next: op.next,
-                data: [1, op.new_pubkey, new_epoch],
-            }),
+            leaf_node(ImtLeaf { value: op.nullifier, next: op.next, data: [1, op.new_pubkey, new_epoch] }),
             op.idx,
             op.path,
         );
@@ -307,10 +286,15 @@ fn process(
             [out, ...outputs],
             n_mints + 1,
             revokes,
-            attest(config, op.nullifier, op.new_pubkey, new_epoch, sigs),
+            attest(
+                config,
+                op.nullifier,
+                op.new_pubkey,
+                new_epoch,
+                sigs,
+            ),
         );
     }
-
     fail UnknownRegistryOp;
 }
 
@@ -340,19 +324,20 @@ export fn dao_registry(
     InvalidReenroll,
     UnknownRegistryOp
   } {
-    let issuer_ok = (config.issuer_pk is nil) || ((config.issuer_pk as Bytes).length == 48);
-    let valid_cfg = ((config.treasury_id as Bytes).length == 32)
-            & ((config.registrar_id as Bytes).length == 32)
-        && issuer_ok
-        && ((config.lockup_mod_hash as Bytes).length == 32)
-            & ((config.mint_eve_mod_hash as Bytes).length == 32)
-            & ((root as Bytes).length == 32)
-            & is_canonical_int(size)
-            & (size > 0);
+    let issuer_ok = config.issuer_pk is nil || (config.issuer_pk as Bytes).length == 48;
+    let valid_cfg = (config.treasury_id as Bytes).length == 32 & (config.registrar_id as Bytes).length == 32 && issuer_ok && (config.lockup_mod_hash as Bytes).length == 32 & (config.mint_eve_mod_hash as Bytes).length == 32 & (root as Bytes).length == 32 & is_canonical_int(size) & size > 0;
     assert valid_cfg, MisconfiguredRegistry;
     assert !(ops is nil), EmptyRegistryBatch;
-
-    let st = process(config, ops, root, size, nil, 0, nil, nil);
+    let st = process(
+        config,
+        ops,
+        root,
+        size,
+        nil,
+        0,
+        nil,
+        nil,
+    );
     let requests = if !(st.left.outputs is nil) {
         [
             [
@@ -365,7 +350,6 @@ export fn dao_registry(
     } else {
         st.revokes
     };
-
     return [
         AssertMyAmount { amount: 1 },
         ReceiveMessage {

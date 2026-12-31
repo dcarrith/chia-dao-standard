@@ -27,8 +27,7 @@ export fn dao_shrincs_member(
     BadStatelessSigLength,
     RootMismatch
   } {
-    assert ((delegated_puzzle_hash as Bytes).length == 32) & ((my_id as Bytes).length == 32),
-        BadMemberInputs;
+    assert (delegated_puzzle_hash as Bytes).length == 32 & (my_id as Bytes).length == 32, BadMemberInputs;
     shrincs_verify(public_key, sha256(delegated_puzzle_hash + my_id), signature);
     return [AssertMyCoinId { coin_id: my_id }];
 }

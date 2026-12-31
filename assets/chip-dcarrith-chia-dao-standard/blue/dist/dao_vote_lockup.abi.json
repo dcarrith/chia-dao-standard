@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_vote_lockup",
   "entrypoint": "dao_vote_lockup",
   "abi_layout": "chia_standard",
-  "mod_hash": "0xc4ce139969451e2ec112f512a7206cc4078fe7160e8b31fbf0d3e254267b6d3d",
-  "puzzle_bytes": 1534,
+  "mod_hash": "0x472ddaacf97973836231defb32d9f46043e5b781bf25afac8acb23f794af7f07",
+  "puzzle_bytes": 1367,
   "ast_nodes": {
-    "atoms": 593,
-    "pairs": 592
+    "atoms": 585,
+    "pairs": 584
   },
   "curried_params": [
     {
@@ -55,7 +55,7 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "exit_height_after_all_votes",
       "dao_vote_lockup::exit_args_is_ExitLockupArgs_crash_subsumption"
@@ -63,12 +63,28 @@
     "crash_subsumed_guards_erased": [
       "dao_vote_lockup::exit_args_is_ExitLockupArgs_crash_subsumption"
     ],
-    "totality_strict_ifs_lowered": 3
+    "totality_strict_ifs_lowered": 3,
+    "const_prefixes_coalesced": 2,
+    "translation_validation": {
+      "module": "dao_vote_lockup",
+      "mod_hash": "0x472ddaacf97973836231defb32d9f46043e5b781bf25afac8acb23f794af7f07",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "totality_lazy_to_strict_if",
+        "universal_negation_branch_inversion",
+        "variadic_sha256_const_prefix_coalescing",
+        "dual_eclass_small_preimage_digest_compression"
+      ],
+      "smt2_query_sha256": "0xc1422f4867d35d1302d644ccfcd0f12d1db327852d8d8f8a861e556dfef5787b",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'dao_vote_lockup' (mod_hash 0xc4ce13996945..) requiring capabilities [Sig.AggSigMe, Coin.AssertAmount, Time.Assert, Msg.Send, Ledger.CreateCoin]",
+    "display_intent": "Execute verified Blue puzzle 'dao_vote_lockup' (mod_hash 0x472ddaacf979..) requiring capabilities [Sig.AggSigMe, Coin.AssertAmount, Time.Assert, Msg.Send, Ledger.CreateCoin]",
     "permitted_ledger_actions": [
       "Sig.AggSigMe",
       "Coin.AssertAmount",

@@ -50,11 +50,7 @@ export inline fn mirror_slot_hint(store_id: Bytes32) -> Bytes32 {
     return sha256("aether:slot:v1" + store_id);
 }
 
-export inline fn slot_consume_message(
-    store_id: Bytes32,
-    old_data_hash: Bytes32,
-    next_target_hash: Bytes32,
-) -> Bytes32 {
+export inline fn slot_consume_message(store_id: Bytes32, old_data_hash: Bytes32, next_target_hash: Bytes32) -> Bytes32 {
     return sha256("aether-slot-v1-consume" + store_id + old_data_hash + next_target_hash);
 }
 
@@ -85,10 +81,8 @@ export fn aether_mirror_slot(
     assert (store_id as Bytes).length == 32, BadSlotCurriedParam;
     assert (slot_data_hash as Bytes).length == 32, BadSlotCurriedParam;
     assert (sol.registry_inner_ph as Bytes).length == 32, BadRegistryInnerPh;
-
     let reg_full_ph = singleton_puzzle_hash(registry_id, sol.registry_inner_ph);
     let my_expected_ph = mirror_slot_puzzle_hash(mod_hash, registry_id, store_id, slot_data_hash);
-
     if !(sol.new_slot_data_hash is nil) {
         let next_hash = sol.new_slot_data_hash;
         assert (next_hash as Bytes).length == 32, BadNewSlotDataHash;
@@ -103,15 +97,10 @@ export fn aether_mirror_slot(
                 message: slot_consume_message(store_id, slot_data_hash, next_hash),
                 sender: [reg_full_ph],
             },
-            CreateCoin {
-                puzzle_hash: next_ph,
-                amount: 0,
-                memos: Memos { value: [hint] },
-            },
+            CreateCoin { puzzle_hash: next_ph, amount: 0, memos: Memos { value: [hint] } },
             Remark { rest: sol.new_slot_data_reveal },
         ];
     }
-
     assert (sol.refund_ph as Bytes).length == 32, BadRefundPh;
     return [
         AssertMyPuzzleHash { puzzle_hash: my_expected_ph },

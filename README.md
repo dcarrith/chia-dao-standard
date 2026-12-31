@@ -26,9 +26,9 @@ chia-dao-standard/
 │       │   ├── mod_hashes.json                    # Canonical Rue sha256tree module hashes (25,554 B, -19.55%)
 │       │   ├── puzzles/*.rue                      # Rue source modules + shrincs_lib.rue + 14 inline tests
 │       │   └── dist/*.clsp.hex                    # Compiled CLVM hex artifacts
-│       └── blue/                                  # Formally verified Blue 0.6.0 15-puzzle companion suite
-│           ├── build.py & BENCHMARK_3WAY.md       # Reproducible Blue 0.6.0 compiler & 3-way benchmark report
-│           ├── mod_hashes.json                    # Canonical Blue sha256tree module hashes (25,548 B, -19.57%)
+│       └── blue/                                  # Formally verified Blue 0.7.0 15-puzzle companion suite
+│           ├── build.py & BENCHMARK_3WAY.md       # Reproducible Blue 0.7.0 compiler & 3-way benchmark report
+│           ├── mod_hashes.json                    # Canonical Blue sha256tree module hashes (24,161 B, -23.94%)
 │           ├── puzzles/*.blue                     # Blue source modules (Z3 verify + needs/fails + 0 unchecked_cast)
 │           ├── dist/*.{clsp.hex,abi.json,driver.*} # Compiled CLVM hex, CHIP-0043 ABIs & Rust/TS drivers
 │           └── testnet11_live_runner.py           # Live Chia testnet11 4-bundle SpendBundle execution runner
@@ -39,7 +39,7 @@ chia-dao-standard/
 
 ## Thirteen Standard Puzzles (`chia-dao-v1`)
 
-Compiled across **Chialisp 26** (`chialisp==0.7.0`, `*standard-cl-26*`, `31,764 B` total), **Rue `0.13.1`** (`rue-cli v0.13.1`, `25,554 B` total — `-19.55%`), and **Blue `0.6.0`** (`blue-cli v0.6.0`, **`25,548 B` total — `-19.57%`**, with Z3 SMT formal invariants, typed `needs`/`fails` capabilities, and `140/140` `chia_rs` `MEMPOOL_MODE` consensus parity):
+Compiled across **Chialisp 26** (`chialisp==0.7.0`, `*standard-cl-26*`, `31,764 B` total), **Rue `0.13.1`** (`rue-cli v0.13.1`, `25,554 B` total — `-19.55%`), and **Blue `0.7.0`** (`blue-cli v0.7.0`, **`24,161 B` total — `-23.94%` vs Chialisp 26 and `-5.45%` vs Rue across `13/13` modules**, with Z3 SMT formal invariants, E-Graph Translation Validation receipts, typed `needs`/`fails` capabilities, and `140/140` `chia_rs` `MEMPOOL_MODE` consensus parity):
 
 | # | Puzzle | Role | Chialisp 26 `mod_hash` (`opus`) | Rue `0.13.1` `mod_hash` (`rue`) |
 |---:|:---|:---|:---|:---|

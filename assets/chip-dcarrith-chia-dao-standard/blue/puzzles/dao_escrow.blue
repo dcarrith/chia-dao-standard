@@ -57,16 +57,13 @@ verify tranche_release_conserves_escrow(my_amount: Int, tranche_amt: Int, remain
 }
 
 fn self_inner_ph(mod_hash: Bytes32, config: EscrowConfig, schedule: List<Tranche>) -> Bytes32 {
-    return curry_tree_hash(
-        mod_hash,
-        [tree_hash_atom(mod_hash), tree_hash(config), tree_hash(schedule)],
-    );
+    return curry_tree_hash(mod_hash, [tree_hash_atom(mod_hash), tree_hash(config), tree_hash(schedule)]);
 }
 
 fn schedule_total(expiry: Int, schedule: List<Tranche>) -> Int
   fails { BadTranche } {
     return for t in schedule fold total = 0 {
-        assert (t.amount > 0) & (t.unlock_seconds > -1) & (expiry > t.unlock_seconds), BadTranche;
+        assert t.amount > 0 & t.unlock_seconds > -1 & expiry > t.unlock_seconds, BadTranche;
         t.amount + total
     };
 }
@@ -84,7 +81,13 @@ fn locate(
         return LocatedScheduleState { idx, prev_amount, suffix: schedule };
     }
     let t = schedule.first;
-    return locate(schedule.rest, remaining - t.amount, idx + 1, t.amount, my_amount);
+    return locate(
+        schedule.rest,
+        remaining - t.amount,
+        idx + 1,
+        t.amount,
+        my_amount,
+    );
 }
 
 fn parent_check(
@@ -111,7 +114,7 @@ fn parent_check(
 fn receive_escrow_msg(mode: Int, msg: Bytes32, sender_ph: Bytes32) -> Condition
   needs { Msg.Receive }
   fails { BadMessageMode } {
-    if (mode == MSG_PUZZLE_TO_PUZZLE) | (mode == MSG_PUZZLE_TO_COIN) {
+    if mode == MSG_PUZZLE_TO_PUZZLE | mode == MSG_PUZZLE_TO_COIN {
         return ReceiveMessage { mode, message: msg, sender: [sender_ph] };
     }
     fail BadMessageMode;
@@ -128,11 +131,7 @@ fn approval(
   needs { Msg.Receive }
   fails { UnauthorizedApprover, BadMessageMode } {
     let is_treasury = approver_id == treasury_id;
-    let is_arbiter = if arbiter_id is nil {
-        false
-    } else {
-        approver_id == arbiter_id
-    };
+    let is_arbiter = if arbiter_id is nil { false } else { approver_id == arbiter_id };
     assert is_treasury | is_arbiter, UnauthorizedApprover;
     return receive_escrow_msg(
         mode,
@@ -149,14 +148,16 @@ export fn dao_escrow(
     my_amount: Int,
     action: Int,
     args: Any,
-) needs {
+)
+  needs {
     Coin.AssertAmount,
     Coin.AssertPuzzleHash,
     Coin.AssertParentId,
     Time.Assert,
     Msg.Receive,
     Ledger.CreateCoin
-} fails {
+  }
+  fails {
     MisconfiguredEscrow,
     BadExpireArgs,
     BadTranche,
@@ -167,43 +168,40 @@ export fn dao_escrow(
     UnauthorizedApprover,
     BadMessageMode,
     UnknownAction
-} {
-    let arbiter_ok = (config.arbiter_id is nil) || ((config.arbiter_id as Bytes).length == 32);
-    let valid_cfg = ((config.treasury_id as Bytes).length == 32)
-        && arbiter_ok
-        && ((config.beneficiary_ph as Bytes).length == 32)
-        & ((config.refund_ph as Bytes).length == 32)
-        & is_canonical_int(config.expiry)
-        & (config.expiry > 0);
+  } {
+    let arbiter_ok = config.arbiter_id is nil || (config.arbiter_id as Bytes).length == 32;
+    let valid_cfg = (config.treasury_id as Bytes).length == 32 && arbiter_ok && (config.beneficiary_ph as Bytes).length == 32 & (config.refund_ph as Bytes).length == 32 & is_canonical_int(config.expiry) & config.expiry > 0;
     assert valid_cfg, MisconfiguredEscrow;
-
     emit AssertMyAmount { amount: my_amount };
-
     if action != ACT_EXPIRE {
-        let state = locate(schedule, schedule_total(config.expiry, schedule), 0, 0, my_amount);
-
+        let state = locate(
+            schedule,
+            schedule_total(config.expiry, schedule),
+            0,
+            0,
+            my_amount,
+        );
         if action == ACT_RELEASE {
             assert !(state.suffix is nil), AmountMatchesNoScheduleState;
             let current = state.suffix.first;
             let remainder = my_amount - current.amount;
-
             emit AssertBeforeSecondsAbsolute { seconds: config.expiry };
             emit CreateCoin {
                 puzzle_hash: config.beneficiary_ph,
                 amount: current.amount,
                 memos: Memos { value: [config.beneficiary_ph] },
             };
-
             let tail0: List<Condition> = if remainder != 0 {
-                [CreateCoin {
-                    puzzle_hash: self_inner_ph(mod_hash, config, schedule),
-                    amount: remainder,
-                    memos: Memos { value: [config.treasury_id] },
-                }]
+                [
+                    CreateCoin {
+                        puzzle_hash: self_inner_ph(mod_hash, config, schedule),
+                        amount: remainder,
+                        memos: Memos { value: [config.treasury_id] },
+                    },
+                ]
             } else {
                 nil
             };
-
             if current.needs_approval {
                 assert args is MilestoneReleaseArgs, MalformedMilestoneArgs;
                 let m_args: MilestoneReleaseArgs = args as MilestoneReleaseArgs;
@@ -233,7 +231,6 @@ export fn dao_escrow(
                 return parent_check(state.prev_amount, my_amount, args as EscrowLineage?, tail2);
             }
         }
-
         if action == ACT_CANCEL {
             assert args is CancelArgs, MalformedCancelArgs;
             let c_args: CancelArgs = args as CancelArgs;
@@ -251,15 +248,15 @@ export fn dao_escrow(
                 ...parent_check(state.prev_amount, my_amount, c_args.lineage, nil),
             ];
         }
-
         fail UnknownAction;
     }
-
     assert args is nil, BadExpireArgs;
     emit AssertSecondsAbsolute { seconds: config.expiry };
-    return [CreateCoin {
-        puzzle_hash: config.refund_ph,
-        amount: my_amount,
-        memos: Memos { value: [config.refund_ph] },
-    }];
+    return [
+        CreateCoin {
+            puzzle_hash: config.refund_ph,
+            amount: my_amount,
+            memos: Memos { value: [config.refund_ph] },
+        },
+    ];
 }

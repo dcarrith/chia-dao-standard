@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_registry",
   "entrypoint": "dao_registry",
   "abi_layout": "chia_standard",
-  "mod_hash": "0xe4965fcbc13f02dba4ec82e9e1f5abd65ec92572e26537f3d079fc389c743d0f",
-  "puzzle_bytes": 3274,
+  "mod_hash": "0x511078c9aeb78cbfaadaec0e9dd1d72e9fcd577b5053db864dfbffcb07c3a4e8",
+  "puzzle_bytes": 3099,
   "ast_nodes": {
-    "atoms": 1390,
-    "pairs": 1389
+    "atoms": 1382,
+    "pairs": 1381
   },
   "curried_params": [
     {
@@ -64,7 +64,7 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "imt_size_monotonic_on_enroll",
       "process::op_is_EnrollOp_crash_subsumption",
@@ -76,12 +76,27 @@
       "process::op_is_RevokeOp_crash_subsumption",
       "process::op_is_ReenrollOp_crash_subsumption"
     ],
-    "totality_strict_ifs_lowered": 0
+    "totality_strict_ifs_lowered": 0,
+    "const_prefixes_coalesced": 1,
+    "translation_validation": {
+      "module": "dao_registry",
+      "mod_hash": "0x511078c9aeb78cbfaadaec0e9dd1d72e9fcd577b5053db864dfbffcb07c3a4e8",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "adversarial_l1_spine_cons_collapse",
+        "variadic_sha256_const_prefix_coalescing",
+        "dual_eclass_small_preimage_digest_compression"
+      ],
+      "smt2_query_sha256": "0x23148833c12b4dd1943d80e5f1b4e3bd3584459399c01e5228b92d013c91351b",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'dao_registry' (mod_hash 0xe4965fcbc13f..) requiring capabilities [Coin.AssertAmount, Msg.Receive, Msg.Send, Ledger.CreateCoin, Sig.AggSigUnsafe]",
+    "display_intent": "Execute verified Blue puzzle 'dao_registry' (mod_hash 0x511078c9aeb7..) requiring capabilities [Coin.AssertAmount, Msg.Receive, Msg.Send, Ledger.CreateCoin, Sig.AggSigUnsafe]",
     "permitted_ledger_actions": [
       "Coin.AssertAmount",
       "Msg.Receive",

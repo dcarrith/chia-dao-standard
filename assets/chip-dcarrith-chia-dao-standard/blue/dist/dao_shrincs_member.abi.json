@@ -1,6 +1,6 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_shrincs_member",
   "entrypoint": "dao_shrincs_member",
   "abi_layout": "chia_standard",
@@ -47,7 +47,7 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "wots_plus_c_target_sum",
       "shrincs_verify::pk_is_Bytes_crash_subsumption"
@@ -55,7 +55,22 @@
     "crash_subsumed_guards_erased": [
       "shrincs_verify::pk_is_Bytes_crash_subsumption"
     ],
-    "totality_strict_ifs_lowered": 5
+    "totality_strict_ifs_lowered": 5,
+    "const_prefixes_coalesced": 0,
+    "translation_validation": {
+      "module": "dao_shrincs_member",
+      "mod_hash": "0xd4186165e7da66ba7a60cb385bb30826587d48e89b4d2dfe9419e3abbb7ded82",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "totality_lazy_to_strict_if",
+        "universal_negation_branch_inversion",
+        "adversarial_l1_spine_cons_collapse"
+      ],
+      "smt2_query_sha256": "0x91cff55034109a59fa783d170217de12b33e778bba31d4bbaa38dd9355dc364d",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",

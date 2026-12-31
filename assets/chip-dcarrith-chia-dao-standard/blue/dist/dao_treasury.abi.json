@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_treasury",
   "entrypoint": "dao_treasury",
   "abi_layout": "chia_standard",
-  "mod_hash": "0x1e8db1ab6dfb2cc735908205412901d5f2921ee6ee5f556d357e3290b658cc64",
-  "puzzle_bytes": 4660,
+  "mod_hash": "0x96eb3da6909673125b5d4563649a87a80458fea668104ec2889cc6465bb0d362",
+  "puzzle_bytes": 4519,
   "ast_nodes": {
-    "atoms": 2040,
-    "pairs": 2039
+    "atoms": 2028,
+    "pairs": 2027
   },
   "curried_params": [
     {
@@ -48,8 +48,7 @@
       "Time.Assert",
       "Msg.Receive",
       "Msg.Send",
-      "Ledger.CreateCoin",
-      "Ledger.Remark"
+      "Ledger.CreateCoin"
     ],
     "fails": [
       "SupplySnapshotUnavailable",
@@ -77,24 +76,37 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "supply_non_negative_after_delta"
     ],
     "crash_subsumed_guards_erased": [],
-    "totality_strict_ifs_lowered": 15
+    "totality_strict_ifs_lowered": 15,
+    "const_prefixes_coalesced": 0,
+    "translation_validation": {
+      "module": "dao_treasury",
+      "mod_hash": "0x96eb3da6909673125b5d4563649a87a80458fea668104ec2889cc6465bb0d362",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "totality_lazy_to_strict_if",
+        "universal_negation_branch_inversion"
+      ],
+      "smt2_query_sha256": "0x275b106e4405fd2e6ebed9f7f736b246c61dade7958164e02a8f0cc1a627fe94",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'dao_treasury' (mod_hash 0x1e8db1ab6dfb..) requiring capabilities [Coin.AssertAmount, Time.Assert, Msg.Receive, Msg.Send, Ledger.CreateCoin, Ledger.Remark]",
+    "display_intent": "Execute verified Blue puzzle 'dao_treasury' (mod_hash 0x96eb3da69096..) requiring capabilities [Coin.AssertAmount, Time.Assert, Msg.Receive, Msg.Send, Ledger.CreateCoin]",
     "permitted_ledger_actions": [
       "Coin.AssertAmount",
       "Time.Assert",
       "Msg.Receive",
       "Msg.Send",
-      "Ledger.CreateCoin",
-      "Ledger.Remark"
+      "Ledger.CreateCoin"
     ]
   }
 }

@@ -5,7 +5,6 @@
 // identity trampoline, Z3 positive-issuance verification, and totality-guided
 // strict `i` lowering.
 // ===========================================================================
-
 export struct MintOutput {
     inner_puzzle_hash: Bytes32,
     amount: Int,
@@ -26,28 +25,54 @@ verify mint_amount_positive(amount: Int) {
 }
 
 #[puzzle]
+#[max_cost(25000000)]
 export fn dao_mint_eve(
     #[curried] outputs: List<MintOutput>,
     tail_reveal: Any,
     tail_solution: Any,
-) needs { Ledger.CreateCoin, Cat.RunTail }
+)
+  needs { Ledger.CreateCoin, Cat.RunTail }
   fails { NonPositiveAmount } {
     if outputs is nil {
         return [RunTailCondition { tail_reveal, tail_solution }];
     }
-
     let first = outputs.first;
     assert first.amount > 0, NonPositiveAmount;
-
     emit CreateCoin {
         puzzle_hash: first.inner_puzzle_hash,
         amount: first.amount,
-        memos: if first.memos is nil {
-            nil
-        } else {
-            Memos { value: first.memos }
-        },
+        memos: if first.memos is nil { nil } else { Memos { value: first.memos } },
     };
-
     return dao_mint_eve(outputs.rest, tail_reveal, tail_solution);
+}
+
+#[max_cost(50000)]
+test single_mint_emits_coin_and_tail() {
+    let conds = dao_mint_eve(
+        [
+            MintOutput {
+                inner_puzzle_hash: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
+                amount: 100,
+                memos: nil,
+            },
+        ],
+        "tail_prog",
+        "tail_sol",
+    );
+    assert !(conds is nil);
+}
+
+#[should_fail]
+test zero_mint_amount_traps() {
+    let _conds = dao_mint_eve(
+        [
+            MintOutput {
+                inner_puzzle_hash: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
+                amount: 0,
+                memos: nil,
+            },
+        ],
+        "tail_prog",
+        "tail_sol",
+    );
 }

@@ -9,7 +9,6 @@ import dao_lib::*;
 
 export inline const STATE_VOTING: Int = 0;
 export inline const STATE_QUEUED: Int = 1;
-
 inline const ACTION_VOTE: Int = 1;
 inline const ACTION_FINALIZE: Int = 2;
 inline const ACTION_EXECUTE: Int = 3;
@@ -123,28 +122,9 @@ fn lineage_conditions(
             ...rest_conds,
         ];
     }
-
     let eve = lineage as EveProposalLineage;
-    let valid_eve = (state == 0)
-        & (yes == 0)
-        & (no == 0)
-        & (abstain == 0)
-        & ((proposal_id as Bytes).length == 32)
-        & ((proposer_ph as Bytes).length == 32)
-        & ((exec_hash as Bytes).length == 32)
-        & (params.proposal_bond > 0)
-        & ((params.proposal_bond & 1) != 0)
-        & is_canonical_int(voting_start)
-        & is_canonical_int(voting_end)
-        & is_canonical_int(eve.birth_height)
-        & (voting_end > voting_start)
-        & !(params.min_voting_blocks > (voting_end - voting_start))
-        & (params.pass_bps > 0)
-        & !(params.pass_bps > BPS_DENOMINATOR)
-        & !((eve.birth_height + params.min_review_blocks) > voting_start);
-
+    let valid_eve = state == 0 & yes == 0 & no == 0 & abstain == 0 & (proposal_id as Bytes).length == 32 & (proposer_ph as Bytes).length == 32 & (exec_hash as Bytes).length == 32 & params.proposal_bond > 0 & (params.proposal_bond & 1) != 0 & is_canonical_int(voting_start) & is_canonical_int(voting_end) & is_canonical_int(eve.birth_height) & voting_end > voting_start & !(params.min_voting_blocks > voting_end - voting_start) & params.pass_bps > 0 & !(params.pass_bps > BPS_DENOMINATOR) & !(eve.birth_height + params.min_review_blocks > voting_start);
     assert valid_eve, InvalidEveProposal;
-
     return [
         AssertMyAmount { amount: params.proposal_bond },
         AssertMyParentId { parent_id: proposal_id },
@@ -171,7 +151,6 @@ fn tally(
     if records is nil {
         return TallyResult { yes_no: (yes, no), abstain, conds };
     }
-
     let rec = records.first;
     let lockup_inner_ph = curry_tree_hash(
         lockup_mod_hash,
@@ -187,19 +166,12 @@ fn tally(
         curry_tree_hash(CAT_MOD_HASH, [CAT_MOD_HASH_HASH, h_tail, lockup_inner_ph]),
         rec.amount,
     );
-
-    assert (rec.amount > 0) & ((rec.choice == 0) | (rec.choice == 1) | (rec.choice == 2)),
-        BadVoteChoice;
-
+    assert rec.amount > 0 & (rec.choice == 0 | rec.choice == 1 | rec.choice == 2), BadVoteChoice;
     let recv = ReceiveMessage {
         mode: MSG_VOTE_MODE,
-        message: tree_hash_pair(
-            h_prop_id,
-            tree_hash_pair(tree_hash_atom(rec.choice as Bytes), h_end_tail),
-        ),
+        message: tree_hash_pair(h_prop_id, tree_hash_pair(tree_hash_atom(rec.choice as Bytes), h_end_tail)),
         sender: [lockup_id],
     };
-
     return tally(
         lockup_mod_hash,
         h_lockup_mod,
@@ -239,7 +211,6 @@ fn do_vote(
   needs { Time.Assert, Ledger.CreateCoin, Msg.Receive }
   fails { EmptyVoteBatch, BadVoteChoice } {
     assert !(records is nil), EmptyVoteBatch;
-
     let res = tally(
         params.lockup_mod_hash,
         tree_hash_atom(params.lockup_mod_hash),
@@ -253,7 +224,6 @@ fn do_vote(
         abstain,
         nil,
     );
-
     return [
         AssertHeightAbsolute { height: voting_start },
         AssertBeforeHeightAbsolute { height: voting_end },
@@ -294,14 +264,8 @@ fn do_finalize(
   needs { Time.Assert, Ledger.CreateCoin } {
     let turnout = yes + no + abstain;
     let quorum_met = !(params.quorum > turnout);
-    let passed = quorum_met
-        & (yes > 0)
-        & (params.pass_bps > 0)
-        & !(params.pass_bps > BPS_DENOMINATOR)
-        & !(((yes + no) * params.pass_bps) > (yes * BPS_DENOMINATOR))
-        & !(params.min_voting_blocks > (voting_end - voting_start));
+    let passed = quorum_met & yes > 0 & params.pass_bps > 0 & !(params.pass_bps > BPS_DENOMINATOR) & !((yes + no) * params.pass_bps > yes * BPS_DENOMINATOR) & !(params.min_voting_blocks > voting_end - voting_start);
     let deadline = voting_end + params.max_lock_blocks;
-
     let body: List<Condition> = if passed {
         if late {
             [
@@ -334,7 +298,6 @@ fn do_finalize(
         let dest = if quorum_met { proposer_ph } else { params.vault_ph };
         melt_and_pay(dest, params.proposal_bond, params.treasury_id)
     };
-
     return [AssertHeightAbsolute { height: voting_end }, ...body];
 }
 
@@ -347,9 +310,7 @@ fn do_execute(
   needs { Time.Assert, Msg.Send, Ledger.CreateCoin } {
     return [
         AssertSecondsRelative { seconds: params.timelock_seconds },
-        AssertBeforeSecondsRelative {
-            seconds: params.timelock_seconds + params.execution_window_seconds,
-        },
+        AssertBeforeSecondsRelative { seconds: params.timelock_seconds + params.execution_window_seconds },
         SendMessage {
             mode: MSG_PUZZLE_TO_PUZZLE,
             message: exec_hash,
@@ -362,7 +323,7 @@ fn do_execute(
 fn do_veto(params: DaoParams, proposal_id: Bytes32, guardian_inner_ph: Bytes32) -> List<Condition>
   needs { Msg.Receive, Time.Assert, Ledger.CreateCoin }
   fails { NoGuardianConfigured } {
-    if !(params.guardian_id is nil) && ((params.guardian_id as Bytes).length == 32) {
+    if !(params.guardian_id is nil) && (params.guardian_id as Bytes).length == 32 {
         return [
             ReceiveMessage {
                 mode: MSG_PUZZLE_TO_COIN,
@@ -379,18 +340,12 @@ fn do_veto(params: DaoParams, proposal_id: Bytes32, guardian_inner_ph: Bytes32) 
 fn do_expire(params: DaoParams, proposer_ph: Bytes32) -> List<Condition>
   needs { Time.Assert, Ledger.CreateCoin } {
     return [
-        AssertSecondsRelative {
-            seconds: params.timelock_seconds + params.execution_window_seconds,
-        },
+        AssertSecondsRelative { seconds: params.timelock_seconds + params.execution_window_seconds },
         ...melt_and_pay(proposer_ph, params.proposal_bond, params.treasury_id),
     ];
 }
 
-fn do_reject(
-    params: DaoParams,
-    proposal_id: Bytes32,
-    treasury_inner_ph: Bytes32,
-) -> List<Condition>
+fn do_reject(params: DaoParams, proposal_id: Bytes32, treasury_inner_ph: Bytes32) -> List<Condition>
   needs { Msg.Receive, Ledger.CreateCoin } {
     return [
         ReceiveMessage {
@@ -415,7 +370,7 @@ fn parse_late(args: Any) -> Bool
         return false;
     }
     let pair = args as (Bytes, nil);
-    if (args is (Bytes, nil)) && ((pair.first as Int) == 1) {
+    if args is (Bytes, nil) && pair.first as Int == 1 {
         return true;
     }
     fail BadProposalArgs;
@@ -456,7 +411,6 @@ export fn dao_proposal(
     UnknownProposalState
   } {
     let params_hash = tree_hash(params);
-
     let act_conds = if state == STATE_VOTING {
         if action == ACTION_VOTE {
             do_vote(
@@ -488,6 +442,7 @@ export fn dao_proposal(
             )
         } else {
             fail ActionNotAllowedWhileVoting;
+            nil
         }
     } else if state == STATE_QUEUED {
         if action == ACTION_EXECUTE {
@@ -501,11 +456,12 @@ export fn dao_proposal(
             do_reject(params, proposal_id, one_hash(args))
         } else {
             fail ActionNotAllowedWhileQueued;
+            nil
         }
     } else {
         fail UnknownProposalState;
+        nil
     };
-
     return lineage_conditions(
         params,
         params_hash,

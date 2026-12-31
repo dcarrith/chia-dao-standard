@@ -1,14 +1,14 @@
 {
-  "schema": "blue-chip0043-abi/v1",
-  "compiler": "blue-lang/0.6.0",
+  "schema": "blue-chip0043-abi/v2",
+  "compiler": "Blue/0.7.0",
   "module": "dao_escrow",
   "entrypoint": "dao_escrow",
   "abi_layout": "chia_standard",
-  "mod_hash": "0x324396a4c4f14dd3667874291b7affbe0e583a9cfdf1d2823e97f82df8c93260",
-  "puzzle_bytes": 2010,
+  "mod_hash": "0x08c21ff8eb1e2bee614588509dc54b1793a263ef694ce18eaa7ab896a2168d0d",
+  "puzzle_bytes": 1871,
   "ast_nodes": {
-    "atoms": 818,
-    "pairs": 817
+    "atoms": 808,
+    "pairs": 807
   },
   "curried_params": [
     {
@@ -64,7 +64,7 @@
   "formal_verification": {
     "solver": "z3-5.1.0",
     "deterministic_rlimit": 500000,
-    "soundness_policy": "adversarial_l1_crash_subsumption",
+    "soundness_policy": "adversarial_l1_crash_subsumption_and_translation_validation",
     "proven_invariants": [
       "tranche_release_conserves_escrow",
       "dao_escrow::args_is_MilestoneReleaseArgs_crash_subsumption",
@@ -84,12 +84,26 @@
       "dao_escrow::c_args_is_CancelArgs_crash_subsumption",
       "parent_check::lineage_is_EscrowLineage_crash_subsumption"
     ],
-    "totality_strict_ifs_lowered": 2
+    "totality_strict_ifs_lowered": 2,
+    "const_prefixes_coalesced": 0,
+    "translation_validation": {
+      "module": "dao_escrow",
+      "mod_hash": "0x08c21ff8eb1e2bee614588509dc54b1793a263ef694ce18eaa7ab896a2168d0d",
+      "solver_backend": "z3-smtlib2",
+      "deterministic_rlimit": 500000,
+      "rules_verified": [
+        "quote_nil_canonicalization",
+        "totality_lazy_to_strict_if",
+        "universal_negation_branch_inversion"
+      ],
+      "smt2_query_sha256": "0xeb070420a052d3ca743d26004f0dee32f51522625dd82b63194bef120d6e3376",
+      "verified": true
+    }
   },
   "chip0043_clear_signing": {
     "standard": "CHIP-0043",
     "agent_protocol": "SEP-2640",
-    "display_intent": "Execute verified Blue puzzle 'dao_escrow' (mod_hash 0x324396a4c4f1..) requiring capabilities [Coin.AssertAmount, Coin.AssertPuzzleHash, Coin.AssertParentId, Time.Assert, Msg.Receive, Ledger.CreateCoin]",
+    "display_intent": "Execute verified Blue puzzle 'dao_escrow' (mod_hash 0x08c21ff8eb1e..) requiring capabilities [Coin.AssertAmount, Coin.AssertPuzzleHash, Coin.AssertParentId, Time.Assert, Msg.Receive, Ledger.CreateCoin]",
     "permitted_ledger_actions": [
       "Coin.AssertAmount",
       "Coin.AssertPuzzleHash",

@@ -1,38 +1,38 @@
 {
   "standard": "CHIP-dcarrith-chia-dao-standard",
   "suiteVersion": "chia-dao-v1",
-  "generatedAt": "2026-12-30T03:31:32Z",
+  "generatedAt": "2026-12-30T16:45:21Z",
   "toolchains": {
     "opus": "chialisp 0.7.0 (*standard-cl-26*)",
     "rue": "rue-cli 0.13.1 (clvmr 0.22.0 HIR/LIR optimizer)",
-    "blue": "blue-cli 0.6.0 (Blood + Rue synthesis: Z3 SMT verify + Two-Sorted E-Graph + (CODE . POOL) Pair-Slot Threading)"
+    "blue": "blue-cli 0.7.0 (Blood + Rue synthesis: Z3 SMT verify + Two-Sorted E-Graph + Unified Q_CURRY + (CODE . POOL) Pair-Slot Threading)"
   },
   "summary": {
     "core13OpusBytes": 31764,
     "core13RueBytes": 25554,
-    "core13BlueBytes": 25548,
-    "core13BlueVsOpusBytesPct": -19.57,
-    "core13BlueVsRueBytesPct": -0.02,
+    "core13BlueBytes": 24161,
+    "core13BlueVsOpusBytesPct": -23.94,
+    "core13BlueVsRueBytesPct": -5.45,
     "all15OpusBytes": 37463,
     "all15RueBytes": 29797,
-    "all15BlueBytes": 30125,
-    "all15BlueVsOpusBytesPct": -19.59,
-    "all15BlueVsRueBytesPct": 1.1,
+    "all15BlueBytes": 28466,
+    "all15BlueVsOpusBytesPct": -24.02,
+    "all15BlueVsRueBytesPct": -4.47,
     "blueBeatsOpusModules": 15,
-    "blueBeatsRueModules": 7,
+    "blueBeatsRueModules": 14,
     "scenariosCount": 31,
     "avgOpusExecCost": 1255659,
     "avgRueExecCost": 1078410,
-    "avgBlueExecCost": 1082881,
-    "avgBlueVsOpusExecPct": -13.76,
-    "avgBlueVsRueExecPct": 0.41,
+    "avgBlueExecCost": 1096839,
+    "avgBlueVsOpusExecPct": -12.65,
+    "avgBlueVsRueExecPct": 1.71,
     "avgOpusMempoolCost": 40968691,
     "avgRueMempoolCost": 34581635,
-    "avgBlueMempoolCost": 34485849,
-    "avgBlueVsOpusMempoolPct": -15.82,
-    "avgBlueVsRueMempoolPct": -0.28,
+    "avgBlueMempoolCost": 33131420,
+    "avgBlueVsOpusMempoolPct": -19.13,
+    "avgBlueVsRueMempoolPct": -4.19,
     "blueBeatsOpusMempoolScenarios": 31,
-    "blueBeatsRueMempoolScenarios": 16
+    "blueBeatsRueMempoolScenarios": 30
   },
   "puzzles": [
     {
@@ -44,7 +44,7 @@
         "layer": "Singleton Inner",
         "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
         "sourceLoc": 235,
-        "compileMs": 60122.37,
+        "compileMs": 75182.32,
         "compiledBytes": 6156,
         "byteCost": 73872000,
         "atoms": 2494,
@@ -57,7 +57,7 @@
         "layer": "Singleton Inner",
         "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
         "sourceLoc": 599,
-        "compileMs": 2013.86,
+        "compileMs": 1558.22,
         "compiledBytes": 4861,
         "byteCost": 58332000,
         "atoms": 2242,
@@ -69,19 +69,19 @@
         "name": "dao_treasury",
         "layer": "Singleton Inner",
         "description": "Treasury controller, relative quorum SUPPLY_LOG, module relay & bootstrap",
-        "sourceLoc": 653,
-        "compileMs": 107.76,
-        "compiledBytes": 4660,
-        "byteCost": 55920000,
-        "atoms": 2040,
-        "pairs": 2039,
+        "sourceLoc": 694,
+        "compileMs": 213.07,
+        "compiledBytes": 4519,
+        "byteCost": 54228000,
+        "atoms": 2028,
+        "pairs": 2027,
         "maxDepth": 110,
-        "modHash": "1e8db1ab6dfb2cc735908205412901d5f2921ee6ee5f556d357e3290b658cc64"
+        "modHash": "96eb3da6909673125b5d4563649a87a80458fea668104ec2889cc6465bb0d362"
       },
-      "blueVsOpusBytes": -1496,
-      "blueVsOpusBytesPct": -24.3,
-      "blueVsRueBytes": -201,
-      "blueVsRueBytesPct": -4.13
+      "blueVsOpusBytes": -1637,
+      "blueVsOpusBytesPct": -26.59,
+      "blueVsRueBytes": -342,
+      "blueVsRueBytesPct": -7.04
     },
     {
       "name": "dao_proposal",
@@ -92,7 +92,7 @@
         "layer": "Singleton Inner",
         "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
         "sourceLoc": 211,
-        "compileMs": 6745.8,
+        "compileMs": 8914.68,
         "compiledBytes": 4701,
         "byteCost": 56412000,
         "atoms": 1931,
@@ -105,7 +105,7 @@
         "layer": "Singleton Inner",
         "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
         "sourceLoc": 493,
-        "compileMs": 2219.23,
+        "compileMs": 2434.02,
         "compiledBytes": 3755,
         "byteCost": 45060000,
         "atoms": 1671,
@@ -117,19 +117,19 @@
         "name": "dao_proposal",
         "layer": "Singleton Inner",
         "description": "Proposal lifecycle (vote, finalize, timelock execute, guardian veto, expire, reject)",
-        "sourceLoc": 484,
-        "compileMs": 93.48,
-        "compiledBytes": 3648,
-        "byteCost": 43776000,
-        "atoms": 1487,
-        "pairs": 1486,
+        "sourceLoc": 454,
+        "compileMs": 173.82,
+        "compiledBytes": 3481,
+        "byteCost": 41772000,
+        "atoms": 1479,
+        "pairs": 1478,
         "maxDepth": 120,
-        "modHash": "73c38a69e156ca8a7812398b9c17b790b72a9aee0ffd7c7dc464357a61e73bc6"
+        "modHash": "5da3e1c93e13346382eee06aaab1c589a20156a8d49a8c7ca6de03828d316d3b"
       },
-      "blueVsOpusBytes": -1053,
-      "blueVsOpusBytesPct": -22.4,
-      "blueVsRueBytes": -107,
-      "blueVsRueBytesPct": -2.85
+      "blueVsOpusBytes": -1220,
+      "blueVsOpusBytesPct": -25.95,
+      "blueVsRueBytes": -274,
+      "blueVsRueBytesPct": -7.3
     },
     {
       "name": "dao_vote_lockup",
@@ -140,7 +140,7 @@
         "layer": "CAT2 Inner",
         "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
         "sourceLoc": 18,
-        "compileMs": 2450.7,
+        "compileMs": 2891.73,
         "compiledBytes": 1703,
         "byteCost": 20436000,
         "atoms": 716,
@@ -153,7 +153,7 @@
         "layer": "CAT2 Inner",
         "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
         "sourceLoc": 66,
-        "compileMs": 1817.97,
+        "compileMs": 1380.09,
         "compiledBytes": 1457,
         "byteCost": 17484000,
         "atoms": 645,
@@ -165,19 +165,19 @@
         "name": "dao_vote_lockup",
         "layer": "CAT2 Inner",
         "description": "Token-weighted vote lockup with active-vote pruning & timelocked exit",
-        "sourceLoc": 67,
-        "compileMs": 70.78,
-        "compiledBytes": 1534,
-        "byteCost": 18408000,
-        "atoms": 593,
-        "pairs": 592,
+        "sourceLoc": 62,
+        "compileMs": 90.16,
+        "compiledBytes": 1367,
+        "byteCost": 16404000,
+        "atoms": 585,
+        "pairs": 584,
         "maxDepth": 94,
-        "modHash": "c4ce139969451e2ec112f512a7206cc4078fe7160e8b31fbf0d3e254267b6d3d"
+        "modHash": "472ddaacf97973836231defb32d9f46043e5b781bf25afac8acb23f794af7f07"
       },
-      "blueVsOpusBytes": -169,
-      "blueVsOpusBytesPct": -9.92,
-      "blueVsRueBytes": 77,
-      "blueVsRueBytesPct": 5.28
+      "blueVsOpusBytes": -336,
+      "blueVsOpusBytesPct": -19.73,
+      "blueVsRueBytes": -90,
+      "blueVsRueBytesPct": -6.18
     },
     {
       "name": "dao_member_lockup",
@@ -188,7 +188,7 @@
         "layer": "CAT2 Inner",
         "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
         "sourceLoc": 16,
-        "compileMs": 3713.55,
+        "compileMs": 4329.82,
         "compiledBytes": 1535,
         "byteCost": 18420000,
         "atoms": 635,
@@ -201,7 +201,7 @@
         "layer": "CAT2 Inner",
         "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
         "sourceLoc": 47,
-        "compileMs": 1377.19,
+        "compileMs": 2521.42,
         "compiledBytes": 1314,
         "byteCost": 15768000,
         "atoms": 581,
@@ -213,19 +213,19 @@
         "name": "dao_member_lockup",
         "layer": "CAT2 Inner",
         "description": "Soulbound 1-person-1-vote (1p1v) membership lockup & TAIL-magic revocation",
-        "sourceLoc": 48,
-        "compileMs": 49.01,
-        "compiledBytes": 1399,
-        "byteCost": 16788000,
-        "atoms": 534,
-        "pairs": 533,
+        "sourceLoc": 47,
+        "compileMs": 101.05,
+        "compiledBytes": 1232,
+        "byteCost": 14784000,
+        "atoms": 526,
+        "pairs": 525,
         "maxDepth": 94,
-        "modHash": "650be14e1d2200354ec0280abee5d58af8f416b222d1e11977f5da5124e8c3f1"
+        "modHash": "c079cb0dba16491a880667134fe3b4fd9f01bef158f18b7f5f145100b3124143"
       },
-      "blueVsOpusBytes": -136,
-      "blueVsOpusBytesPct": -8.86,
-      "blueVsRueBytes": 85,
-      "blueVsRueBytesPct": 6.47
+      "blueVsOpusBytes": -303,
+      "blueVsOpusBytesPct": -19.74,
+      "blueVsRueBytes": -82,
+      "blueVsRueBytesPct": -6.24
     },
     {
       "name": "dao_council",
@@ -236,7 +236,7 @@
         "layer": "Singleton Inner",
         "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
         "sourceLoc": 30,
-        "compileMs": 67.77,
+        "compileMs": 93.81,
         "compiledBytes": 633,
         "byteCost": 7596000,
         "atoms": 292,
@@ -249,7 +249,7 @@
         "layer": "Singleton Inner",
         "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
         "sourceLoc": 64,
-        "compileMs": 1750.47,
+        "compileMs": 1825.26,
         "compiledBytes": 519,
         "byteCost": 6228000,
         "atoms": 260,
@@ -261,8 +261,8 @@
         "name": "dao_council",
         "layer": "Singleton Inner",
         "description": "M-of-N privacy-preserving Merkle multisig (CHIP-0043 MIPS member puzzles)",
-        "sourceLoc": 63,
-        "compileMs": 41.8,
+        "sourceLoc": 58,
+        "compileMs": 48.58,
         "compiledBytes": 501,
         "byteCost": 6012000,
         "atoms": 251,
@@ -284,7 +284,7 @@
         "layer": "Custody / Inner",
         "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
         "sourceLoc": 46,
-        "compileMs": 2124.39,
+        "compileMs": 2542.54,
         "compiledBytes": 1210,
         "byteCost": 14520000,
         "atoms": 487,
@@ -297,7 +297,7 @@
         "layer": "Custody / Inner",
         "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
         "sourceLoc": 96,
-        "compileMs": 1704.81,
+        "compileMs": 2841.23,
         "compiledBytes": 1021,
         "byteCost": 12252000,
         "atoms": 433,
@@ -309,19 +309,19 @@
         "name": "p2_dao_vault",
         "layer": "Custody / Inner",
         "description": "Universal asset vault (treasury 0x12 spend & permissionless 0x17 absorb)",
-        "sourceLoc": 110,
-        "compileMs": 76.82,
-        "compiledBytes": 1055,
-        "byteCost": 12660000,
-        "atoms": 392,
-        "pairs": 391,
+        "sourceLoc": 103,
+        "compileMs": 134.57,
+        "compiledBytes": 916,
+        "byteCost": 10992000,
+        "atoms": 382,
+        "pairs": 381,
         "maxDepth": 69,
-        "modHash": "6648cdb4f1d93d890e6bb5027b17f1ac2a91003f788a6a5f4ec1ea696eaff768"
+        "modHash": "3e189b578c49db66728bab7880aabeb918f0e9807aa3e607b4f1eab940f3f795"
       },
-      "blueVsOpusBytes": -155,
-      "blueVsOpusBytesPct": -12.81,
-      "blueVsRueBytes": 34,
-      "blueVsRueBytesPct": 3.33
+      "blueVsOpusBytes": -294,
+      "blueVsOpusBytesPct": -24.3,
+      "blueVsRueBytes": -105,
+      "blueVsRueBytesPct": -10.28
     },
     {
       "name": "dao_vault_payout",
@@ -332,7 +332,7 @@
         "layer": "Delegated Puzzle",
         "description": "Anti-skimming deterministic payout & on-chain change calculation",
         "sourceLoc": 25,
-        "compileMs": 287.9,
+        "compileMs": 381.4,
         "compiledBytes": 417,
         "byteCost": 5004000,
         "atoms": 178,
@@ -345,7 +345,7 @@
         "layer": "Delegated Puzzle",
         "description": "Anti-skimming deterministic payout & on-chain change calculation",
         "sourceLoc": 47,
-        "compileMs": 1431.98,
+        "compileMs": 1936.52,
         "compiledBytes": 288,
         "byteCost": 3456000,
         "atoms": 144,
@@ -357,8 +357,8 @@
         "name": "dao_vault_payout",
         "layer": "Delegated Puzzle",
         "description": "Anti-skimming deterministic payout & on-chain change calculation",
-        "sourceLoc": 48,
-        "compileMs": 29.86,
+        "sourceLoc": 76,
+        "compileMs": 68.0,
         "compiledBytes": 232,
         "byteCost": 2784000,
         "atoms": 116,
@@ -380,7 +380,7 @@
         "layer": "CAT2 TAIL",
         "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
         "sourceLoc": 21,
-        "compileMs": 320.41,
+        "compileMs": 583.95,
         "compiledBytes": 750,
         "byteCost": 9000000,
         "atoms": 260,
@@ -393,7 +393,7 @@
         "layer": "CAT2 TAIL",
         "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
         "sourceLoc": 82,
-        "compileMs": 1604.48,
+        "compileMs": 2159.84,
         "compiledBytes": 568,
         "byteCost": 6816000,
         "atoms": 216,
@@ -405,19 +405,19 @@
         "name": "dao_gov_tail",
         "layer": "CAT2 TAIL",
         "description": "Governance/membership token supply controller (mode 0x1a + fake-eve defense)",
-        "sourceLoc": 61,
-        "compileMs": 27.29,
-        "compiledBytes": 653,
-        "byteCost": 7836000,
-        "atoms": 184,
-        "pairs": 183,
-        "maxDepth": 59,
-        "modHash": "e213a12cdafa82345895074db4d1949d293c1d2c39804e1cce697a6544cff7e4"
+        "sourceLoc": 63,
+        "compileMs": 40.55,
+        "compiledBytes": 528,
+        "byteCost": 6336000,
+        "atoms": 198,
+        "pairs": 197,
+        "maxDepth": 58,
+        "modHash": "390f0404e8ea683122ddff833841c7933b4d49af69dd83395670eb02df4165fc"
       },
-      "blueVsOpusBytes": -97,
-      "blueVsOpusBytesPct": -12.93,
-      "blueVsRueBytes": 85,
-      "blueVsRueBytesPct": 14.96
+      "blueVsOpusBytes": -222,
+      "blueVsOpusBytesPct": -29.6,
+      "blueVsRueBytes": -40,
+      "blueVsRueBytesPct": -7.04
     },
     {
       "name": "dao_mint_eve",
@@ -428,7 +428,7 @@
         "layer": "CAT2 Inner",
         "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
         "sourceLoc": 17,
-        "compileMs": 99.87,
+        "compileMs": 102.95,
         "compiledBytes": 273,
         "byteCost": 3276000,
         "atoms": 122,
@@ -441,7 +441,7 @@
         "layer": "CAT2 Inner",
         "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
         "sourceLoc": 43,
-        "compileMs": 1711.66,
+        "compileMs": 1741.13,
         "compiledBytes": 192,
         "byteCost": 2304000,
         "atoms": 96,
@@ -453,8 +453,8 @@
         "name": "dao_mint_eve",
         "layer": "CAT2 Inner",
         "description": "Permissionless issuance eve puzzle committing to exact recipient outputs",
-        "sourceLoc": 39,
-        "compileMs": 33.43,
+        "sourceLoc": 66,
+        "compileMs": 42.06,
         "compiledBytes": 166,
         "byteCost": 1992000,
         "atoms": 83,
@@ -476,7 +476,7 @@
         "layer": "Singleton Inner",
         "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
         "sourceLoc": 97,
-        "compileMs": 2521.01,
+        "compileMs": 2755.86,
         "compiledBytes": 3091,
         "byteCost": 37092000,
         "atoms": 1209,
@@ -489,7 +489,7 @@
         "layer": "Singleton Inner",
         "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
         "sourceLoc": 262,
-        "compileMs": 1656.34,
+        "compileMs": 1981.59,
         "compiledBytes": 2461,
         "byteCost": 29532000,
         "atoms": 1028,
@@ -501,19 +501,19 @@
         "name": "dao_allowance",
         "layer": "Singleton Inner",
         "description": "Rate-limited per-epoch council allowance module (XCH, CAT2 & NFT1)",
-        "sourceLoc": 265,
-        "compileMs": 56.12,
-        "compiledBytes": 2587,
-        "byteCost": 31044000,
-        "atoms": 971,
-        "pairs": 970,
+        "sourceLoc": 246,
+        "compileMs": 104.07,
+        "compiledBytes": 2420,
+        "byteCost": 29040000,
+        "atoms": 963,
+        "pairs": 962,
         "maxDepth": 109,
-        "modHash": "93ea1df142c46fcd65d4c7a96850cc8decbefda62714324d5dec6fc6c9599e68"
+        "modHash": "7ab8c20264ee4a7f6fb201fb71fc206b78bbbfe64db77a8abe1ff5ba96b94a6b"
       },
-      "blueVsOpusBytes": -504,
-      "blueVsOpusBytesPct": -16.31,
-      "blueVsRueBytes": 126,
-      "blueVsRueBytesPct": 5.12
+      "blueVsOpusBytes": -671,
+      "blueVsOpusBytesPct": -21.71,
+      "blueVsRueBytes": -41,
+      "blueVsRueBytesPct": -1.67
     },
     {
       "name": "dao_registry",
@@ -524,7 +524,7 @@
         "layer": "Singleton Inner",
         "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
         "sourceLoc": 134,
-        "compileMs": 1246.51,
+        "compileMs": 1636.66,
         "compiledBytes": 3899,
         "byteCost": 46788000,
         "atoms": 1690,
@@ -537,7 +537,7 @@
         "layer": "Singleton Inner",
         "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
         "sourceLoc": 326,
-        "compileMs": 1423.2,
+        "compileMs": 1964.5,
         "compiledBytes": 3237,
         "byteCost": 38844000,
         "atoms": 1467,
@@ -549,19 +549,19 @@
         "name": "dao_registry",
         "layer": "Singleton Inner",
         "description": "Depth-32 Indexed Merkle Tree (IMT) nullifier registry for Sybil-resistant 1p1v",
-        "sourceLoc": 357,
-        "compileMs": 92.31,
-        "compiledBytes": 3274,
-        "byteCost": 39288000,
-        "atoms": 1390,
-        "pairs": 1389,
+        "sourceLoc": 347,
+        "compileMs": 218.34,
+        "compiledBytes": 3099,
+        "byteCost": 37188000,
+        "atoms": 1382,
+        "pairs": 1381,
         "maxDepth": 104,
-        "modHash": "e4965fcbc13f02dba4ec82e9e1f5abd65ec92572e26537f3d079fc389c743d0f"
+        "modHash": "511078c9aeb78cbfaadaec0e9dd1d72e9fcd577b5053db864dfbffcb07c3a4e8"
       },
-      "blueVsOpusBytes": -625,
-      "blueVsOpusBytesPct": -16.03,
-      "blueVsRueBytes": 37,
-      "blueVsRueBytesPct": 1.14
+      "blueVsOpusBytes": -800,
+      "blueVsOpusBytesPct": -20.52,
+      "blueVsRueBytes": -138,
+      "blueVsRueBytesPct": -4.26
     },
     {
       "name": "dao_escrow",
@@ -572,7 +572,7 @@
         "layer": "Custody / Inner",
         "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
         "sourceLoc": 91,
-        "compileMs": 2316.89,
+        "compileMs": 2797.94,
         "compiledBytes": 2550,
         "byteCost": 30600000,
         "atoms": 1037,
@@ -585,7 +585,7 @@
         "layer": "Custody / Inner",
         "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
         "sourceLoc": 228,
-        "compileMs": 1319.7,
+        "compileMs": 2126.65,
         "compiledBytes": 2020,
         "byteCost": 24240000,
         "atoms": 896,
@@ -597,19 +597,19 @@
         "name": "dao_escrow",
         "layer": "Custody / Inner",
         "description": "Milestone + time-vesting grant escrow with parent-lineage decoy defense & clawback",
-        "sourceLoc": 235,
-        "compileMs": 117.29,
-        "compiledBytes": 2010,
-        "byteCost": 24120000,
-        "atoms": 818,
-        "pairs": 817,
+        "sourceLoc": 241,
+        "compileMs": 292.4,
+        "compiledBytes": 1871,
+        "byteCost": 22452000,
+        "atoms": 808,
+        "pairs": 807,
         "maxDepth": 83,
-        "modHash": "324396a4c4f14dd3667874291b7affbe0e583a9cfdf1d2823e97f82df8c93260"
+        "modHash": "08c21ff8eb1e2bee614588509dc54b1793a263ef694ce18eaa7ab896a2168d0d"
       },
-      "blueVsOpusBytes": -540,
-      "blueVsOpusBytesPct": -21.18,
-      "blueVsRueBytes": -10,
-      "blueVsRueBytesPct": -0.5
+      "blueVsOpusBytes": -679,
+      "blueVsOpusBytesPct": -26.63,
+      "blueVsRueBytes": -149,
+      "blueVsRueBytesPct": -7.38
     },
     {
       "name": "dao_shrincs_member",
@@ -620,7 +620,7 @@
         "layer": "CHIP-0043 Member",
         "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
         "sourceLoc": 10,
-        "compileMs": 898.26,
+        "compileMs": 1299.92,
         "compiledBytes": 4846,
         "byteCost": 58152000,
         "atoms": 2182,
@@ -633,7 +633,7 @@
         "layer": "CHIP-0043 Member",
         "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
         "sourceLoc": 16,
-        "compileMs": 1375.2,
+        "compileMs": 1655.29,
         "compiledBytes": 3861,
         "byteCost": 46332000,
         "atoms": 1790,
@@ -645,8 +645,8 @@
         "name": "dao_shrincs_member",
         "layer": "CHIP-0043 Member",
         "description": "Post-quantum hybrid SHRINCS member puzzle (stateful FXMSS/WOTS+C + stateless SLH-DSA)",
-        "sourceLoc": 26,
-        "compileMs": 79.34,
+        "sourceLoc": 25,
+        "compileMs": 113.44,
         "compiledBytes": 3829,
         "byteCost": 45948000,
         "atoms": 1773,
@@ -668,7 +668,7 @@
         "layer": "0-Mojo Slot Inner",
         "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
         "sourceLoc": 45,
-        "compileMs": 536.42,
+        "compileMs": 796.72,
         "compiledBytes": 1292,
         "byteCost": 15504000,
         "atoms": 529,
@@ -681,7 +681,7 @@
         "layer": "0-Mojo Slot Inner",
         "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
         "sourceLoc": 129,
-        "compileMs": 1490.22,
+        "compileMs": 1639.15,
         "compiledBytes": 1123,
         "byteCost": 13476000,
         "atoms": 469,
@@ -693,19 +693,19 @@
         "name": "aether_mirror_slot",
         "layer": "0-Mojo Slot Inner",
         "description": "Provider-blind .aeth mirror slot (register, heartbeat, expire, slash)",
-        "sourceLoc": 110,
-        "compileMs": 32.35,
-        "compiledBytes": 1179,
-        "byteCost": 14148000,
-        "atoms": 448,
-        "pairs": 447,
+        "sourceLoc": 102,
+        "compileMs": 54.2,
+        "compiledBytes": 1040,
+        "byteCost": 12480000,
+        "atoms": 438,
+        "pairs": 437,
         "maxDepth": 56,
-        "modHash": "507256cfab1418b9fbca660eb31b702228262b0ade27c5e933da7f1eaab13c82"
+        "modHash": "f22b2ce952ac5757675960d23dfaf976c93972ffa4cd0d26230e801a4e3f61a0"
       },
-      "blueVsOpusBytes": -113,
-      "blueVsOpusBytesPct": -8.75,
-      "blueVsRueBytes": 56,
-      "blueVsRueBytesPct": 4.99
+      "blueVsOpusBytes": -252,
+      "blueVsOpusBytesPct": -19.5,
+      "blueVsRueBytes": -83,
+      "blueVsRueBytesPct": -7.39
     },
     {
       "name": "aether_registry_singleton",
@@ -716,7 +716,7 @@
         "layer": "Singleton Inner",
         "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
         "sourceLoc": 160,
-        "compileMs": 13039.93,
+        "compileMs": 16625.5,
         "compiledBytes": 4407,
         "byteCost": 52884000,
         "atoms": 1825,
@@ -729,7 +729,7 @@
         "layer": "Singleton Inner",
         "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
         "sourceLoc": 412,
-        "compileMs": 1625.33,
+        "compileMs": 1933.8,
         "compiledBytes": 3120,
         "byteCost": 37440000,
         "atoms": 1328,
@@ -741,19 +741,19 @@
         "name": "aether_registry_singleton",
         "layer": "Singleton Inner",
         "description": "Decentralized .aeth CDN mirror registry, bond staking & slashing",
-        "sourceLoc": 387,
-        "compileMs": 154.5,
-        "compiledBytes": 3398,
-        "byteCost": 40776000,
-        "atoms": 1324,
-        "pairs": 1323,
-        "maxDepth": 100,
-        "modHash": "ea820b54c2276d447d58baf74ad8022513ee32fb147c5277c1f8674ea6d851fa"
+        "sourceLoc": 354,
+        "compileMs": 670.24,
+        "compiledBytes": 3265,
+        "byteCost": 39180000,
+        "atoms": 1314,
+        "pairs": 1313,
+        "maxDepth": 99,
+        "modHash": "ec58a3f9ad06b0ff73c88ea529cf712c2b1454e17c28393f38c9703c4ef4085a"
       },
-      "blueVsOpusBytes": -1009,
-      "blueVsOpusBytesPct": -22.9,
-      "blueVsRueBytes": 278,
-      "blueVsRueBytesPct": 8.91
+      "blueVsOpusBytes": -1142,
+      "blueVsOpusBytesPct": -25.91,
+      "blueVsRueBytes": 145,
+      "blueVsRueBytesPct": 4.65
     }
   ],
   "scenarios": [
@@ -773,7 +773,7 @@
         "solutionBytes": 24,
         "byteCost": 4236000,
         "totalMempoolCost": 4240753,
-        "avgLatencyUs": 4.87,
+        "avgLatencyUs": 33.58,
         "conditionCount": 2,
         "opcodes": [
           51,
@@ -787,7 +787,7 @@
         "solutionBytes": 24,
         "byteCost": 3264000,
         "totalMempoolCost": 3267980,
-        "avgLatencyUs": 9.12,
+        "avgLatencyUs": 8.25,
         "conditionCount": 2,
         "opcodes": [
           51,
@@ -801,7 +801,7 @@
         "solutionBytes": 24,
         "byteCost": 2952000,
         "totalMempoolCost": 2955623,
-        "avgLatencyUs": 6.63,
+        "avgLatencyUs": 9.78,
         "conditionCount": 2,
         "opcodes": [
           51,
@@ -834,7 +834,7 @@
         "solutionBytes": 24,
         "byteCost": 8196000,
         "totalMempoolCost": 8212824,
-        "avgLatencyUs": 9.73,
+        "avgLatencyUs": 45.45,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -852,7 +852,7 @@
         "solutionBytes": 24,
         "byteCost": 7224000,
         "totalMempoolCost": 7237251,
-        "avgLatencyUs": 18.02,
+        "avgLatencyUs": 13.64,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -870,7 +870,7 @@
         "solutionBytes": 24,
         "byteCost": 6912000,
         "totalMempoolCost": 6924155,
-        "avgLatencyUs": 8.53,
+        "avgLatencyUs": 24.4,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -904,7 +904,7 @@
         "solutionBytes": 5,
         "byteCost": 6648000,
         "totalMempoolCost": 6658088,
-        "avgLatencyUs": 7.33,
+        "avgLatencyUs": 18.88,
         "conditionCount": 3,
         "opcodes": [
           51,
@@ -919,7 +919,7 @@
         "solutionBytes": 5,
         "byteCost": 5100000,
         "totalMempoolCost": 5107488,
-        "avgLatencyUs": 7.65,
+        "avgLatencyUs": 7.91,
         "conditionCount": 3,
         "opcodes": [
           51,
@@ -934,7 +934,7 @@
         "solutionBytes": 5,
         "byteCost": 4428000,
         "totalMempoolCost": 4433884,
-        "avgLatencyUs": 14.25,
+        "avgLatencyUs": 15.23,
         "conditionCount": 3,
         "opcodes": [
           51,
@@ -968,7 +968,7 @@
         "solutionBytes": 5,
         "byteCost": 7752000,
         "totalMempoolCost": 7772988,
-        "avgLatencyUs": 12.0,
+        "avgLatencyUs": 26.29,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -986,7 +986,7 @@
         "solutionBytes": 5,
         "byteCost": 6204000,
         "totalMempoolCost": 6220723,
-        "avgLatencyUs": 14.98,
+        "avgLatencyUs": 22.43,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -1004,7 +1004,7 @@
         "solutionBytes": 5,
         "byteCost": 5532000,
         "totalMempoolCost": 5547130,
-        "avgLatencyUs": 13.84,
+        "avgLatencyUs": 29.78,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -1037,7 +1037,7 @@
         "solutionBytes": 85,
         "byteCost": 16596000,
         "totalMempoolCost": 16637345,
-        "avgLatencyUs": 27.21,
+        "avgLatencyUs": 29.59,
         "conditionCount": 2,
         "opcodes": [
           51,
@@ -1051,7 +1051,7 @@
         "solutionBytes": 85,
         "byteCost": 14328000,
         "totalMempoolCost": 14369092,
-        "avgLatencyUs": 30.5,
+        "avgLatencyUs": 42.43,
         "conditionCount": 2,
         "opcodes": [
           51,
@@ -1060,12 +1060,12 @@
         "outputTreeHash": "2d564d40f9d055aa523497238486f70ca5562a7b8a6b2d2614d860b515ae71d4"
       },
       "blue": {
-        "execCost": 34573,
-        "curriedBytes": 1143,
+        "execCost": 39763,
+        "curriedBytes": 1004,
         "solutionBytes": 85,
-        "byteCost": 14736000,
-        "totalMempoolCost": 14770573,
-        "avgLatencyUs": 32.59,
+        "byteCost": 13068000,
+        "totalMempoolCost": 13107763,
+        "avgLatencyUs": 26.38,
         "conditionCount": 2,
         "opcodes": [
           51,
@@ -1073,10 +1073,10 @@
         ],
         "outputTreeHash": "2d564d40f9d055aa523497238486f70ca5562a7b8a6b2d2614d860b515ae71d4"
       },
-      "blueVsOpusExecPct": -16.38,
-      "blueVsRueExecPct": -15.86,
-      "blueVsOpusMempoolPct": -11.22,
-      "blueVsRueMempoolPct": 2.79
+      "blueVsOpusExecPct": -3.83,
+      "blueVsRueExecPct": -3.23,
+      "blueVsOpusMempoolPct": -21.21,
+      "blueVsRueMempoolPct": -8.78
     },
     {
       "id": "vault_absorb_lead",
@@ -1097,7 +1097,7 @@
         "solutionBytes": 125,
         "byteCost": 17076000,
         "totalMempoolCost": 17108572,
-        "avgLatencyUs": 29.67,
+        "avgLatencyUs": 47.51,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1114,7 +1114,7 @@
         "solutionBytes": 125,
         "byteCost": 14808000,
         "totalMempoolCost": 14840845,
-        "avgLatencyUs": 31.64,
+        "avgLatencyUs": 24.16,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1126,12 +1126,12 @@
         "outputTreeHash": "342989183d132fcb567dcfac94ce32ec048423a5ec7f0817867a115e5b0782b7"
       },
       "blue": {
-        "execCost": 26672,
-        "curriedBytes": 1143,
+        "execCost": 32016,
+        "curriedBytes": 1004,
         "solutionBytes": 125,
-        "byteCost": 15216000,
-        "totalMempoolCost": 15242672,
-        "avgLatencyUs": 27.12,
+        "byteCost": 13548000,
+        "totalMempoolCost": 13580016,
+        "avgLatencyUs": 57.02,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1140,12 +1140,12 @@
           72,
           73
         ],
-        "outputTreeHash": "e86857f8cb620ee1b02d88fd7b64ede910d9c471a6e78f072f6e8e19c678b479"
+        "outputTreeHash": "0f0b36d6848ecead2c10a3d8fff781eae87ed067e87928acf4767e2305cfcce7"
       },
-      "blueVsOpusExecPct": -18.11,
-      "blueVsRueExecPct": -18.79,
-      "blueVsOpusMempoolPct": -10.91,
-      "blueVsRueMempoolPct": 2.71
+      "blueVsOpusExecPct": -1.71,
+      "blueVsRueExecPct": -2.52,
+      "blueVsOpusMempoolPct": -20.62,
+      "blueVsRueMempoolPct": -8.5
     },
     {
       "id": "vault_absorbed_sibling",
@@ -1163,7 +1163,7 @@
         "solutionBytes": 39,
         "byteCost": 16044000,
         "totalMempoolCost": 16047588,
-        "avgLatencyUs": 10.76,
+        "avgLatencyUs": 21.53,
         "conditionCount": 2,
         "opcodes": [
           67,
@@ -1177,7 +1177,7 @@
         "solutionBytes": 39,
         "byteCost": 13776000,
         "totalMempoolCost": 13779547,
-        "avgLatencyUs": 8.44,
+        "avgLatencyUs": 11.81,
         "conditionCount": 2,
         "opcodes": [
           67,
@@ -1187,11 +1187,11 @@
       },
       "blue": {
         "execCost": 2538,
-        "curriedBytes": 1143,
+        "curriedBytes": 1004,
         "solutionBytes": 39,
-        "byteCost": 14184000,
-        "totalMempoolCost": 14186538,
-        "avgLatencyUs": 10.36,
+        "byteCost": 12516000,
+        "totalMempoolCost": 12518538,
+        "avgLatencyUs": 16.55,
         "conditionCount": 2,
         "opcodes": [
           67,
@@ -1201,8 +1201,8 @@
       },
       "blueVsOpusExecPct": -29.26,
       "blueVsRueExecPct": -28.45,
-      "blueVsOpusMempoolPct": -11.6,
-      "blueVsRueMempoolPct": 2.95
+      "blueVsOpusMempoolPct": -21.99,
+      "blueVsRueMempoolPct": -9.15
     },
     {
       "id": "gov_tail_membership_mint",
@@ -1219,7 +1219,7 @@
         "solutionBytes": 157,
         "byteCost": 11556000,
         "totalMempoolCost": 11582864,
-        "avgLatencyUs": 21.81,
+        "avgLatencyUs": 20.21,
         "conditionCount": 1,
         "opcodes": [
           67
@@ -1232,7 +1232,7 @@
         "solutionBytes": 157,
         "byteCost": 9372000,
         "totalMempoolCost": 9399096,
-        "avgLatencyUs": 28.29,
+        "avgLatencyUs": 24.42,
         "conditionCount": 1,
         "opcodes": [
           67
@@ -1240,22 +1240,22 @@
         "outputTreeHash": "c52ce75e50ad748218fa37df369c54d184e6898769ad812986cd688915c4033e"
       },
       "blue": {
-        "execCost": 17105,
-        "curriedBytes": 709,
+        "execCost": 26452,
+        "curriedBytes": 584,
         "solutionBytes": 157,
-        "byteCost": 10392000,
-        "totalMempoolCost": 10409105,
-        "avgLatencyUs": 7.31,
+        "byteCost": 8892000,
+        "totalMempoolCost": 8918452,
+        "avgLatencyUs": 27.01,
         "conditionCount": 1,
         "opcodes": [
           67
         ],
         "outputTreeHash": "c52ce75e50ad748218fa37df369c54d184e6898769ad812986cd688915c4033e"
       },
-      "blueVsOpusExecPct": -36.33,
-      "blueVsRueExecPct": -36.87,
-      "blueVsOpusMempoolPct": -10.13,
-      "blueVsRueMempoolPct": 10.75
+      "blueVsOpusExecPct": -1.53,
+      "blueVsRueExecPct": -2.38,
+      "blueVsOpusMempoolPct": -23.0,
+      "blueVsRueMempoolPct": -5.11
     },
     {
       "id": "gov_tail_vault_eve_mint",
@@ -1272,7 +1272,7 @@
         "solutionBytes": 191,
         "byteCost": 12348000,
         "totalMempoolCost": 12376791,
-        "avgLatencyUs": 23.93,
+        "avgLatencyUs": 34.19,
         "conditionCount": 1,
         "opcodes": [
           67
@@ -1285,7 +1285,7 @@
         "solutionBytes": 191,
         "byteCost": 10164000,
         "totalMempoolCost": 10193023,
-        "avgLatencyUs": 13.25,
+        "avgLatencyUs": 15.83,
         "conditionCount": 1,
         "opcodes": [
           67
@@ -1293,22 +1293,22 @@
         "outputTreeHash": "7571b508645b93deb3f7bdcd4b114b34368b9e5df62472b6eb730b5531f6b224"
       },
       "blue": {
-        "execCost": 19032,
-        "curriedBytes": 741,
+        "execCost": 28363,
+        "curriedBytes": 616,
         "solutionBytes": 191,
-        "byteCost": 11184000,
-        "totalMempoolCost": 11203032,
-        "avgLatencyUs": 14.86,
+        "byteCost": 9684000,
+        "totalMempoolCost": 9712363,
+        "avgLatencyUs": 44.93,
         "conditionCount": 1,
         "opcodes": [
           67
         ],
         "outputTreeHash": "7571b508645b93deb3f7bdcd4b114b34368b9e5df62472b6eb730b5531f6b224"
       },
-      "blueVsOpusExecPct": -33.9,
-      "blueVsRueExecPct": -34.42,
-      "blueVsOpusMempoolPct": -9.48,
-      "blueVsRueMempoolPct": 9.91
+      "blueVsOpusExecPct": -1.49,
+      "blueVsRueExecPct": -2.27,
+      "blueVsOpusMempoolPct": -21.53,
+      "blueVsRueMempoolPct": -4.72
     },
     {
       "id": "vote_lockup_cast",
@@ -1329,7 +1329,7 @@
         "solutionBytes": 87,
         "byteCost": 23856000,
         "totalMempoolCost": 23956038,
-        "avgLatencyUs": 59.29,
+        "avgLatencyUs": 63.58,
         "conditionCount": 5,
         "opcodes": [
           50,
@@ -1346,7 +1346,7 @@
         "solutionBytes": 87,
         "byteCost": 20904000,
         "totalMempoolCost": 21003892,
-        "avgLatencyUs": 51.54,
+        "avgLatencyUs": 50.15,
         "conditionCount": 5,
         "opcodes": [
           50,
@@ -1358,12 +1358,12 @@
         "outputTreeHash": "fb919e69c4a8055ff6ecf31a03c4478b73df55b634340fee31e7ecb5c78692e3"
       },
       "blue": {
-        "execCost": 84949,
-        "curriedBytes": 1732,
+        "execCost": 99297,
+        "curriedBytes": 1565,
         "solutionBytes": 87,
-        "byteCost": 21828000,
-        "totalMempoolCost": 21912949,
-        "avgLatencyUs": 49.32,
+        "byteCost": 19824000,
+        "totalMempoolCost": 19923297,
+        "avgLatencyUs": 93.11,
         "conditionCount": 5,
         "opcodes": [
           50,
@@ -1372,12 +1372,12 @@
           73,
           83
         ],
-        "outputTreeHash": "78a046af0ed11b3204fe73b64e6071ad6327e98566c974c8ebe36aaecb937686"
+        "outputTreeHash": "b34dfbccc70bf91ca2ddd20fbbb859f34ca668ded1ec9e289290a2a75486aadd"
       },
-      "blueVsOpusExecPct": -15.08,
-      "blueVsRueExecPct": -14.96,
-      "blueVsOpusMempoolPct": -8.53,
-      "blueVsRueMempoolPct": 4.33
+      "blueVsOpusExecPct": -0.74,
+      "blueVsRueExecPct": -0.6,
+      "blueVsOpusMempoolPct": -16.83,
+      "blueVsRueMempoolPct": -5.14
     },
     {
       "id": "vote_lockup_exit",
@@ -1396,7 +1396,7 @@
         "solutionBytes": 51,
         "byteCost": 23424000,
         "totalMempoolCost": 23449372,
-        "avgLatencyUs": 37.68,
+        "avgLatencyUs": 36.48,
         "conditionCount": 3,
         "opcodes": [
           50,
@@ -1411,7 +1411,7 @@
         "solutionBytes": 51,
         "byteCost": 20472000,
         "totalMempoolCost": 20495785,
-        "avgLatencyUs": 22.24,
+        "avgLatencyUs": 28.76,
         "conditionCount": 3,
         "opcodes": [
           50,
@@ -1422,11 +1422,11 @@
       },
       "blue": {
         "execCost": 23096,
-        "curriedBytes": 1732,
+        "curriedBytes": 1565,
         "solutionBytes": 51,
-        "byteCost": 21396000,
-        "totalMempoolCost": 21419096,
-        "avgLatencyUs": 37.62,
+        "byteCost": 19392000,
+        "totalMempoolCost": 19415096,
+        "avgLatencyUs": 31.82,
         "conditionCount": 3,
         "opcodes": [
           50,
@@ -1437,8 +1437,8 @@
       },
       "blueVsOpusExecPct": -8.97,
       "blueVsRueExecPct": -2.9,
-      "blueVsOpusMempoolPct": -8.66,
-      "blueVsRueMempoolPct": 4.5
+      "blueVsOpusMempoolPct": -17.2,
+      "blueVsRueMempoolPct": -5.27
     },
     {
       "id": "member_lockup_vote",
@@ -1459,7 +1459,7 @@
         "solutionBytes": 85,
         "byteCost": 20904000,
         "totalMempoolCost": 20991923,
-        "avgLatencyUs": 38.11,
+        "avgLatencyUs": 71.38,
         "conditionCount": 5,
         "opcodes": [
           50,
@@ -1476,7 +1476,7 @@
         "solutionBytes": 85,
         "byteCost": 18252000,
         "totalMempoolCost": 18340899,
-        "avgLatencyUs": 37.16,
+        "avgLatencyUs": 69.78,
         "conditionCount": 5,
         "opcodes": [
           50,
@@ -1488,12 +1488,12 @@
         "outputTreeHash": "b928ccaac97215e4c325a955b0121463024a7ce2120449bd86b36297da9c5378"
       },
       "blue": {
-        "execCost": 73741,
-        "curriedBytes": 1521,
+        "execCost": 88089,
+        "curriedBytes": 1354,
         "solutionBytes": 85,
-        "byteCost": 19272000,
-        "totalMempoolCost": 19345741,
-        "avgLatencyUs": 35.01,
+        "byteCost": 17268000,
+        "totalMempoolCost": 17356089,
+        "avgLatencyUs": 57.55,
         "conditionCount": 5,
         "opcodes": [
           50,
@@ -1502,12 +1502,12 @@
           73,
           83
         ],
-        "outputTreeHash": "ee7c401e772922b1be4af426eb687c6540724d58f43f22bbdda9ee4e3e49907f"
+        "outputTreeHash": "8bd7cb481039236d0781c6b4150144c311fe95d4d4158939e3b493a9452f09cf"
       },
-      "blueVsOpusExecPct": -16.13,
-      "blueVsRueExecPct": -17.05,
-      "blueVsOpusMempoolPct": -7.84,
-      "blueVsRueMempoolPct": 5.48
+      "blueVsOpusExecPct": 0.19,
+      "blueVsRueExecPct": -0.91,
+      "blueVsOpusMempoolPct": -17.32,
+      "blueVsRueMempoolPct": -5.37
     },
     {
       "id": "member_lockup_revoke",
@@ -1524,7 +1524,7 @@
         "solutionBytes": 33,
         "byteCost": 20280000,
         "totalMempoolCost": 20282133,
-        "avgLatencyUs": 14.03,
+        "avgLatencyUs": 22.55,
         "conditionCount": 1,
         "opcodes": [
           51
@@ -1537,7 +1537,7 @@
         "solutionBytes": 33,
         "byteCost": 17628000,
         "totalMempoolCost": 17630718,
-        "avgLatencyUs": 10.17,
+        "avgLatencyUs": 17.52,
         "conditionCount": 1,
         "opcodes": [
           51
@@ -1546,11 +1546,11 @@
       },
       "blue": {
         "execCost": 2133,
-        "curriedBytes": 1521,
+        "curriedBytes": 1354,
         "solutionBytes": 33,
-        "byteCost": 18648000,
-        "totalMempoolCost": 18650133,
-        "avgLatencyUs": 11.63,
+        "byteCost": 16644000,
+        "totalMempoolCost": 16646133,
+        "avgLatencyUs": 26.79,
         "conditionCount": 1,
         "opcodes": [
           51
@@ -1559,8 +1559,8 @@
       },
       "blueVsOpusExecPct": 0.0,
       "blueVsRueExecPct": -21.52,
-      "blueVsOpusMempoolPct": -8.05,
-      "blueVsRueMempoolPct": 5.78
+      "blueVsOpusMempoolPct": -17.93,
+      "blueVsRueMempoolPct": -5.58
     },
     {
       "id": "council_1of1",
@@ -1578,7 +1578,7 @@
         "solutionBytes": 67,
         "byteCost": 9072000,
         "totalMempoolCost": 9110795,
-        "avgLatencyUs": 20.91,
+        "avgLatencyUs": 54.56,
         "conditionCount": 2,
         "opcodes": [
           1,
@@ -1592,7 +1592,7 @@
         "solutionBytes": 67,
         "byteCost": 7704000,
         "totalMempoolCost": 7740662,
-        "avgLatencyUs": 21.49,
+        "avgLatencyUs": 30.79,
         "conditionCount": 2,
         "opcodes": [
           1,
@@ -1606,7 +1606,7 @@
         "solutionBytes": 67,
         "byteCost": 7488000,
         "totalMempoolCost": 7524293,
-        "avgLatencyUs": 21.47,
+        "avgLatencyUs": 39.64,
         "conditionCount": 2,
         "opcodes": [
           1,
@@ -1636,7 +1636,7 @@
         "solutionBytes": 87,
         "byteCost": 9312000,
         "totalMempoolCost": 9372766,
-        "avgLatencyUs": 41.81,
+        "avgLatencyUs": 79.02,
         "conditionCount": 3,
         "opcodes": [
           1,
@@ -1651,7 +1651,7 @@
         "solutionBytes": 87,
         "byteCost": 7944000,
         "totalMempoolCost": 8001389,
-        "avgLatencyUs": 22.49,
+        "avgLatencyUs": 47.88,
         "conditionCount": 3,
         "opcodes": [
           1,
@@ -1666,7 +1666,7 @@
         "solutionBytes": 87,
         "byteCost": 7728000,
         "totalMempoolCost": 7784301,
-        "avgLatencyUs": 30.45,
+        "avgLatencyUs": 49.05,
         "conditionCount": 3,
         "opcodes": [
           1,
@@ -1699,7 +1699,7 @@
         "solutionBytes": 117,
         "byteCost": 41760000,
         "totalMempoolCost": 41970594,
-        "avgLatencyUs": 118.12,
+        "avgLatencyUs": 381.88,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1716,7 +1716,7 @@
         "solutionBytes": 117,
         "byteCost": 34200000,
         "totalMempoolCost": 34405567,
-        "avgLatencyUs": 86.65,
+        "avgLatencyUs": 823.11,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1728,12 +1728,12 @@
         "outputTreeHash": "caa85bbe8f587242c1863a6237099cd2ede1a0fbe3770ea85a5b6522fe5b057a"
       },
       "blue": {
-        "execCost": 180317,
-        "curriedBytes": 2859,
+        "execCost": 205207,
+        "curriedBytes": 2692,
         "solutionBytes": 117,
-        "byteCost": 35712000,
-        "totalMempoolCost": 35892317,
-        "avgLatencyUs": 98.28,
+        "byteCost": 33708000,
+        "totalMempoolCost": 33913207,
+        "avgLatencyUs": 159.0,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1742,12 +1742,12 @@
           73,
           85
         ],
-        "outputTreeHash": "efa862472a789099f0b6b311cde0dde618d72f1195e7cdd7d01aadded0cd8575"
+        "outputTreeHash": "f82cd1873608445ed8f4318e90e8ad544f4d56b7c0592fdba16c4403936989a0"
       },
-      "blueVsOpusExecPct": -14.38,
-      "blueVsRueExecPct": -12.28,
-      "blueVsOpusMempoolPct": -14.48,
-      "blueVsRueMempoolPct": 4.32
+      "blueVsOpusExecPct": -2.56,
+      "blueVsRueExecPct": -0.18,
+      "blueVsOpusMempoolPct": -19.2,
+      "blueVsRueMempoolPct": -1.43
     },
     {
       "id": "allowance_epoch_roll",
@@ -1770,7 +1770,7 @@
         "solutionBytes": 152,
         "byteCost": 42204000,
         "totalMempoolCost": 42446095,
-        "avgLatencyUs": 102.41,
+        "avgLatencyUs": 268.94,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -1789,7 +1789,7 @@
         "solutionBytes": 152,
         "byteCost": 34644000,
         "totalMempoolCost": 34882042,
-        "avgLatencyUs": 122.02,
+        "avgLatencyUs": 192.87,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -1803,12 +1803,12 @@
         "outputTreeHash": "d31cc046f2f18462a2676f8d5aebe815a18e7371f9c82f518318e28ae4eb93b8"
       },
       "blue": {
-        "execCost": 205513,
-        "curriedBytes": 2861,
+        "execCost": 237386,
+        "curriedBytes": 2694,
         "solutionBytes": 152,
-        "byteCost": 36156000,
-        "totalMempoolCost": 36361513,
-        "avgLatencyUs": 91.84,
+        "byteCost": 34152000,
+        "totalMempoolCost": 34389386,
+        "avgLatencyUs": 145.43,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -1819,12 +1819,12 @@
           85,
           85
         ],
-        "outputTreeHash": "893ca382e43e628269181c3af22d1fc63ef4328e9d558c7ab791d3af8dc0f5aa"
+        "outputTreeHash": "108894b8a256feb7d2789fa2b9becb977be524fedf3dc47d832fc6dfcf92f209"
       },
-      "blueVsOpusExecPct": -15.11,
-      "blueVsRueExecPct": -13.67,
-      "blueVsOpusMempoolPct": -14.33,
-      "blueVsRueMempoolPct": 4.24
+      "blueVsOpusExecPct": -1.95,
+      "blueVsRueExecPct": -0.28,
+      "blueVsOpusMempoolPct": -18.98,
+      "blueVsRueMempoolPct": -1.41
     },
     {
       "id": "escrow_time_release",
@@ -1845,7 +1845,7 @@
         "solutionBytes": 9,
         "byteCost": 33600000,
         "totalMempoolCost": 33704134,
-        "avgLatencyUs": 76.31,
+        "avgLatencyUs": 173.34,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1862,7 +1862,7 @@
         "solutionBytes": 9,
         "byteCost": 27240000,
         "totalMempoolCost": 27335915,
-        "avgLatencyUs": 53.66,
+        "avgLatencyUs": 130.75,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1874,12 +1874,12 @@
         "outputTreeHash": "4bb2e37fbf06126a434507830e9b5805c1f6859ab0eaaf2ba738def531d6c538"
       },
       "blue": {
-        "execCost": 87518,
-        "curriedBytes": 2251,
+        "execCost": 94497,
+        "curriedBytes": 2112,
         "solutionBytes": 9,
-        "byteCost": 27120000,
-        "totalMempoolCost": 27207518,
-        "avgLatencyUs": 69.84,
+        "byteCost": 25452000,
+        "totalMempoolCost": 25546497,
+        "avgLatencyUs": 62.39,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -1888,12 +1888,12 @@
           81,
           85
         ],
-        "outputTreeHash": "9cc14a49c524bef8ae750fd4d0ec2aa08fd08cfdaacb8a791df09230f3c4fdce"
+        "outputTreeHash": "c96c4a9da062da3cb5868cc336f9087cf7f756ec9100569a0473ecae91f0de1a"
       },
-      "blueVsOpusExecPct": -15.96,
-      "blueVsRueExecPct": -8.75,
-      "blueVsOpusMempoolPct": -19.28,
-      "blueVsRueMempoolPct": -0.47
+      "blueVsOpusExecPct": -9.25,
+      "blueVsRueExecPct": -1.48,
+      "blueVsOpusMempoolPct": -24.2,
+      "blueVsRueMempoolPct": -6.55
     },
     {
       "id": "escrow_milestone_release",
@@ -1916,7 +1916,7 @@
         "solutionBytes": 147,
         "byteCost": 35256000,
         "totalMempoolCost": 35323442,
-        "avgLatencyUs": 81.4,
+        "avgLatencyUs": 95.61,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -1935,7 +1935,7 @@
         "solutionBytes": 147,
         "byteCost": 28896000,
         "totalMempoolCost": 28958136,
-        "avgLatencyUs": 52.75,
+        "avgLatencyUs": 85.7,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -1949,12 +1949,12 @@
         "outputTreeHash": "f128fa9a22ea0a2a5dea20b9f5cee8e8fcefe670803475a30b13bd280e7b722f"
       },
       "blue": {
-        "execCost": 53354,
-        "curriedBytes": 2251,
+        "execCost": 58544,
+        "curriedBytes": 2112,
         "solutionBytes": 147,
-        "byteCost": 28776000,
-        "totalMempoolCost": 28829354,
-        "avgLatencyUs": 24.66,
+        "byteCost": 27108000,
+        "totalMempoolCost": 27166544,
+        "avgLatencyUs": 62.15,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -1967,10 +1967,10 @@
         ],
         "outputTreeHash": "f128fa9a22ea0a2a5dea20b9f5cee8e8fcefe670803475a30b13bd280e7b722f"
       },
-      "blueVsOpusExecPct": -20.89,
-      "blueVsRueExecPct": -14.13,
-      "blueVsOpusMempoolPct": -18.38,
-      "blueVsRueMempoolPct": -0.44
+      "blueVsOpusExecPct": -13.19,
+      "blueVsRueExecPct": -5.78,
+      "blueVsOpusMempoolPct": -23.09,
+      "blueVsRueMempoolPct": -6.19
     },
     {
       "id": "escrow_clawback_cancel",
@@ -1989,7 +1989,7 @@
         "solutionBytes": 45,
         "byteCost": 34032000,
         "totalMempoolCost": 34084169,
-        "avgLatencyUs": 34.4,
+        "avgLatencyUs": 95.43,
         "conditionCount": 3,
         "opcodes": [
           51,
@@ -2004,7 +2004,7 @@
         "solutionBytes": 45,
         "byteCost": 27672000,
         "totalMempoolCost": 27720171,
-        "avgLatencyUs": 36.42,
+        "avgLatencyUs": 91.03,
         "conditionCount": 3,
         "opcodes": [
           51,
@@ -2014,12 +2014,12 @@
         "outputTreeHash": "2961f5dc19808a66e728a80ff7d6054c4f261ca0a0b47d2d68a64f65dd341500"
       },
       "blue": {
-        "execCost": 41541,
-        "curriedBytes": 2251,
+        "execCost": 46731,
+        "curriedBytes": 2112,
         "solutionBytes": 45,
-        "byteCost": 27552000,
-        "totalMempoolCost": 27593541,
-        "avgLatencyUs": 26.75,
+        "byteCost": 25884000,
+        "totalMempoolCost": 25930731,
+        "avgLatencyUs": 46.06,
         "conditionCount": 3,
         "opcodes": [
           51,
@@ -2028,10 +2028,10 @@
         ],
         "outputTreeHash": "2961f5dc19808a66e728a80ff7d6054c4f261ca0a0b47d2d68a64f65dd341500"
       },
-      "blueVsOpusExecPct": -20.37,
-      "blueVsRueExecPct": -13.76,
-      "blueVsOpusMempoolPct": -19.04,
-      "blueVsRueMempoolPct": -0.46
+      "blueVsOpusExecPct": -10.42,
+      "blueVsRueExecPct": -2.99,
+      "blueVsOpusMempoolPct": -23.92,
+      "blueVsRueMempoolPct": -6.46
     },
     {
       "id": "registry_enroll_imt",
@@ -2052,7 +2052,7 @@
         "solutionBytes": 2349,
         "byteCost": 78504000,
         "totalMempoolCost": 79388431,
-        "avgLatencyUs": 434.86,
+        "avgLatencyUs": 837.12,
         "conditionCount": 5,
         "opcodes": [
           49,
@@ -2069,7 +2069,7 @@
         "solutionBytes": 2349,
         "byteCost": 70560000,
         "totalMempoolCost": 71417739,
-        "avgLatencyUs": 403.35,
+        "avgLatencyUs": 656.2,
         "conditionCount": 5,
         "opcodes": [
           49,
@@ -2081,12 +2081,12 @@
         "outputTreeHash": "a082c7f4287bac9d92b866df8d3c071bbeac71a5596b69e713d0400ed8e9bc89"
       },
       "blue": {
-        "execCost": 825390,
-        "curriedBytes": 3568,
+        "execCost": 857215,
+        "curriedBytes": 3393,
         "solutionBytes": 2349,
-        "byteCost": 71004000,
-        "totalMempoolCost": 71829390,
-        "avgLatencyUs": 431.81,
+        "byteCost": 68904000,
+        "totalMempoolCost": 69761215,
+        "avgLatencyUs": 545.62,
         "conditionCount": 5,
         "opcodes": [
           49,
@@ -2095,12 +2095,12 @@
           67,
           73
         ],
-        "outputTreeHash": "4eddb555a65476c350383f6ede8b9dbfdedcf8c07b0d66f64c5fc9f800b101eb"
+        "outputTreeHash": "4c4fdd92c2b6a3e0b8c3287bdf4d55f1938b25681bd4a98879980441c9680b30"
       },
-      "blueVsOpusExecPct": -6.68,
-      "blueVsRueExecPct": -3.77,
-      "blueVsOpusMempoolPct": -9.52,
-      "blueVsRueMempoolPct": 0.58
+      "blueVsOpusExecPct": -3.08,
+      "blueVsRueExecPct": -0.06,
+      "blueVsOpusMempoolPct": -12.13,
+      "blueVsRueMempoolPct": -2.32
     },
     {
       "id": "registry_revoke_imt",
@@ -2120,7 +2120,7 @@
         "solutionBytes": 1289,
         "byteCost": 65784000,
         "totalMempoolCost": 66317786,
-        "avgLatencyUs": 240.17,
+        "avgLatencyUs": 481.25,
         "conditionCount": 4,
         "opcodes": [
           51,
@@ -2136,7 +2136,7 @@
         "solutionBytes": 1289,
         "byteCost": 57840000,
         "totalMempoolCost": 58359949,
-        "avgLatencyUs": 244.24,
+        "avgLatencyUs": 484.1,
         "conditionCount": 4,
         "opcodes": [
           51,
@@ -2147,12 +2147,12 @@
         "outputTreeHash": "8fa81f4eadbad21bf8cee525fe422ea0f6efcd94abeb825a9740dda8bc6d0117"
       },
       "blue": {
-        "execCost": 491385,
-        "curriedBytes": 3568,
+        "execCost": 518969,
+        "curriedBytes": 3393,
         "solutionBytes": 1289,
-        "byteCost": 58284000,
-        "totalMempoolCost": 58775385,
-        "avgLatencyUs": 292.99,
+        "byteCost": 56184000,
+        "totalMempoolCost": 56702969,
+        "avgLatencyUs": 421.58,
         "conditionCount": 4,
         "opcodes": [
           51,
@@ -2160,12 +2160,12 @@
           67,
           73
         ],
-        "outputTreeHash": "9ccf016c15623c86bb156b889b89572000da4e44b363501c0bae13c87d4071d1"
+        "outputTreeHash": "d6e75b17be336fc5128d65ca603210016f24abb3f6cba74574a8016f7c90ae9c"
       },
-      "blueVsOpusExecPct": -7.94,
-      "blueVsRueExecPct": -5.49,
-      "blueVsOpusMempoolPct": -11.37,
-      "blueVsRueMempoolPct": 0.71
+      "blueVsOpusExecPct": -2.78,
+      "blueVsRueExecPct": -0.19,
+      "blueVsOpusMempoolPct": -14.5,
+      "blueVsRueMempoolPct": -2.84
     },
     {
       "id": "registry_reenroll_imt",
@@ -2186,7 +2186,7 @@
         "solutionBytes": 1289,
         "byteCost": 65784000,
         "totalMempoolCost": 66353590,
-        "avgLatencyUs": 280.8,
+        "avgLatencyUs": 492.72,
         "conditionCount": 5,
         "opcodes": [
           49,
@@ -2203,7 +2203,7 @@
         "solutionBytes": 1289,
         "byteCost": 57840000,
         "totalMempoolCost": 58395260,
-        "avgLatencyUs": 315.61,
+        "avgLatencyUs": 441.6,
         "conditionCount": 5,
         "opcodes": [
           49,
@@ -2215,12 +2215,12 @@
         "outputTreeHash": "c9ec826139672230eaae549fe4e5629b4555c1f027f516523e6f48f54ab1feb3"
       },
       "blue": {
-        "execCost": 523364,
-        "curriedBytes": 3568,
+        "execCost": 554637,
+        "curriedBytes": 3393,
         "solutionBytes": 1289,
-        "byteCost": 58284000,
-        "totalMempoolCost": 58807364,
-        "avgLatencyUs": 308.97,
+        "byteCost": 56184000,
+        "totalMempoolCost": 56738637,
+        "avgLatencyUs": 346.64,
         "conditionCount": 5,
         "opcodes": [
           49,
@@ -2229,12 +2229,12 @@
           67,
           73
         ],
-        "outputTreeHash": "7d6e0f5142091f760752823da638f59713a24d3d17f5309555a6374affee826b"
+        "outputTreeHash": "e38511fa1dd629e11df5348ec61299ca7cc7ebe9ba4f75609c49488c8a7311fc"
       },
-      "blueVsOpusExecPct": -8.12,
-      "blueVsRueExecPct": -5.74,
-      "blueVsOpusMempoolPct": -11.37,
-      "blueVsRueMempoolPct": 0.71
+      "blueVsOpusExecPct": -2.63,
+      "blueVsRueExecPct": -0.11,
+      "blueVsOpusMempoolPct": -14.49,
+      "blueVsRueMempoolPct": -2.84
     },
     {
       "id": "proposal_eve_vote_tally",
@@ -2259,7 +2259,7 @@
         "solutionBytes": 381,
         "byteCost": 66048000,
         "totalMempoolCost": 66413610,
-        "avgLatencyUs": 217.13,
+        "avgLatencyUs": 360.81,
         "conditionCount": 9,
         "opcodes": [
           51,
@@ -2280,7 +2280,7 @@
         "solutionBytes": 381,
         "byteCost": 54696000,
         "totalMempoolCost": 55062743,
-        "avgLatencyUs": 222.02,
+        "avgLatencyUs": 252.98,
         "conditionCount": 9,
         "opcodes": [
           51,
@@ -2296,12 +2296,12 @@
         "outputTreeHash": "fe1a65f50555855204d4b36d219c7afef2c1951174fa1aefae6509ce7ee35945"
       },
       "blue": {
-        "execCost": 301289,
-        "curriedBytes": 4070,
+        "execCost": 367036,
+        "curriedBytes": 3903,
         "solutionBytes": 381,
-        "byteCost": 53412000,
-        "totalMempoolCost": 53713289,
-        "avgLatencyUs": 127.51,
+        "byteCost": 51408000,
+        "totalMempoolCost": 51775036,
+        "avgLatencyUs": 199.53,
         "conditionCount": 9,
         "opcodes": [
           51,
@@ -2314,12 +2314,12 @@
           83,
           87
         ],
-        "outputTreeHash": "3a4f311ad1c45e857d67c2835fb0ee0fd28ea45508c5f80d9fe9c5cb4aca1089"
+        "outputTreeHash": "ee1794262de1fce8c428d79b6ecfadf08b7cf454f635b484291f078c6b1d39b2"
       },
-      "blueVsOpusExecPct": -17.59,
-      "blueVsRueExecPct": -17.85,
-      "blueVsOpusMempoolPct": -19.12,
-      "blueVsRueMempoolPct": -2.45
+      "blueVsOpusExecPct": 0.39,
+      "blueVsRueExecPct": 0.08,
+      "blueVsOpusMempoolPct": -22.04,
+      "blueVsRueMempoolPct": -5.97
     },
     {
       "id": "proposal_finalize_queue",
@@ -2340,7 +2340,7 @@
         "solutionBytes": 49,
         "byteCost": 62088000,
         "totalMempoolCost": 62336642,
-        "avgLatencyUs": 116.5,
+        "avgLatencyUs": 189.41,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2357,7 +2357,7 @@
         "solutionBytes": 49,
         "byteCost": 50736000,
         "totalMempoolCost": 50984034,
-        "avgLatencyUs": 163.12,
+        "avgLatencyUs": 222.09,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2369,12 +2369,12 @@
         "outputTreeHash": "6be08aad6474d359aaa88c217fb27bac2cd9ff5c109181deb494fd83813538a6"
       },
       "blue": {
-        "execCost": 203813,
-        "curriedBytes": 4072,
+        "execCost": 245851,
+        "curriedBytes": 3905,
         "solutionBytes": 49,
-        "byteCost": 49452000,
-        "totalMempoolCost": 49655813,
-        "avgLatencyUs": 80.67,
+        "byteCost": 47448000,
+        "totalMempoolCost": 47693851,
+        "avgLatencyUs": 105.44,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2383,12 +2383,12 @@
           83,
           87
         ],
-        "outputTreeHash": "3e05269ea2041b61d9ecb4b8248e5bd7e87d070ab3c81036d8a69678fbee8043"
+        "outputTreeHash": "dff7b79d5de5fb42feb109dc8c79862a5da8ed101079149a72268fe487f06efc"
       },
-      "blueVsOpusExecPct": -18.03,
-      "blueVsRueExecPct": -17.83,
-      "blueVsOpusMempoolPct": -20.34,
-      "blueVsRueMempoolPct": -2.61
+      "blueVsOpusExecPct": -1.12,
+      "blueVsRueExecPct": -0.88,
+      "blueVsOpusMempoolPct": -23.49,
+      "blueVsRueMempoolPct": -6.45
     },
     {
       "id": "proposal_execute_timelock",
@@ -2411,7 +2411,7 @@
         "solutionBytes": 85,
         "byteCost": 62520000,
         "totalMempoolCost": 62704714,
-        "avgLatencyUs": 124.88,
+        "avgLatencyUs": 231.08,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -2430,7 +2430,7 @@
         "solutionBytes": 85,
         "byteCost": 51168000,
         "totalMempoolCost": 51351403,
-        "avgLatencyUs": 135.01,
+        "avgLatencyUs": 197.33,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -2444,12 +2444,12 @@
         "outputTreeHash": "508d339dd2daa5b99599b958fd9a7d5c7de9a0cafea59e0ce050cbacefb32cf0"
       },
       "blue": {
-        "execCost": 151257,
-        "curriedBytes": 4072,
+        "execCost": 180061,
+        "curriedBytes": 3905,
         "solutionBytes": 85,
-        "byteCost": 49884000,
-        "totalMempoolCost": 50035257,
-        "avgLatencyUs": 114.5,
+        "byteCost": 47880000,
+        "totalMempoolCost": 48060061,
+        "avgLatencyUs": 124.43,
         "conditionCount": 7,
         "opcodes": [
           51,
@@ -2460,12 +2460,12 @@
           80,
           84
         ],
-        "outputTreeHash": "d7f5905907c2844c40bfeae1a81693bcd6b13e66c3eae118c0a28ba2cb8dbdaa"
+        "outputTreeHash": "4660856c3354687ddf6ad2739ce44602fe52b5cc1791495bf2afb346a5a22090"
       },
-      "blueVsOpusExecPct": -18.11,
-      "blueVsRueExecPct": -17.53,
-      "blueVsOpusMempoolPct": -20.2,
-      "blueVsRueMempoolPct": -2.56
+      "blueVsOpusExecPct": -2.52,
+      "blueVsRueExecPct": -1.82,
+      "blueVsOpusMempoolPct": -23.35,
+      "blueVsRueMempoolPct": -6.41
     },
     {
       "id": "treasury_bootstrap",
@@ -2486,7 +2486,7 @@
         "solutionBytes": 53,
         "byteCost": 79596000,
         "totalMempoolCost": 79807194,
-        "avgLatencyUs": 191.55,
+        "avgLatencyUs": 295.49,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2503,7 +2503,7 @@
         "solutionBytes": 53,
         "byteCost": 64056000,
         "totalMempoolCost": 64258388,
-        "avgLatencyUs": 149.3,
+        "avgLatencyUs": 254.25,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2515,12 +2515,12 @@
         "outputTreeHash": "55cbc177edccab7782f93132351ba1b6f8d1b1e7328b0f95149939901c2cda52"
       },
       "blue": {
-        "execCost": 185339,
-        "curriedBytes": 5084,
+        "execCost": 202575,
+        "curriedBytes": 4943,
         "solutionBytes": 53,
-        "byteCost": 61644000,
-        "totalMempoolCost": 61829339,
-        "avgLatencyUs": 103.61,
+        "byteCost": 59952000,
+        "totalMempoolCost": 60154575,
+        "avgLatencyUs": 158.04,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2529,12 +2529,12 @@
           83,
           87
         ],
-        "outputTreeHash": "be4c9e66c67d330eef9ed509129845a5303c6479e19a6f31b312227436d682f4"
+        "outputTreeHash": "d4e2949fcf9db88b27bf59c0b9f3969c1549d6d2b36c7461b4fbb010bc25bc45"
       },
-      "blueVsOpusExecPct": -12.24,
-      "blueVsRueExecPct": -8.42,
-      "blueVsOpusMempoolPct": -22.53,
-      "blueVsRueMempoolPct": -3.78
+      "blueVsOpusExecPct": -4.08,
+      "blueVsRueExecPct": 0.09,
+      "blueVsOpusMempoolPct": -24.63,
+      "blueVsRueMempoolPct": -6.39
     },
     {
       "id": "treasury_governance_execute",
@@ -2555,7 +2555,7 @@
         "solutionBytes": 171,
         "byteCost": 80892000,
         "totalMempoolCost": 81183683,
-        "avgLatencyUs": 159.86,
+        "avgLatencyUs": 425.07,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2572,7 +2572,7 @@
         "solutionBytes": 171,
         "byteCost": 65352000,
         "totalMempoolCost": 65637744,
-        "avgLatencyUs": 175.27,
+        "avgLatencyUs": 347.47,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2584,12 +2584,12 @@
         "outputTreeHash": "6a96d2d844ef74c7af696ada2b6ac44b02e1a664a5e3d2e3e9ef206c13888e8f"
       },
       "blue": {
-        "execCost": 251784,
-        "curriedBytes": 5074,
+        "execCost": 285505,
+        "curriedBytes": 4933,
         "solutionBytes": 171,
-        "byteCost": 62940000,
-        "totalMempoolCost": 63191784,
-        "avgLatencyUs": 229.29,
+        "byteCost": 61248000,
+        "totalMempoolCost": 61533505,
+        "avgLatencyUs": 275.73,
         "conditionCount": 5,
         "opcodes": [
           51,
@@ -2598,12 +2598,12 @@
           73,
           87
         ],
-        "outputTreeHash": "709764a0188a5c69f33034e0d25360a609aa767fc9178ce8b5b88d8ccf462289"
+        "outputTreeHash": "b61f5e29f1dbbc2bcbfb4ba7b1af7fc91eaa99f46da7bb89c36cf6b1053f24db"
       },
-      "blueVsOpusExecPct": -13.68,
-      "blueVsRueExecPct": -11.88,
-      "blueVsOpusMempoolPct": -22.16,
-      "blueVsRueMempoolPct": -3.73
+      "blueVsOpusExecPct": -2.12,
+      "blueVsRueExecPct": -0.08,
+      "blueVsOpusMempoolPct": -24.2,
+      "blueVsRueMempoolPct": -6.25
     },
     {
       "id": "treasury_module_relay",
@@ -2625,7 +2625,7 @@
         "solutionBytes": 119,
         "byteCost": 80268000,
         "totalMempoolCost": 80515906,
-        "avgLatencyUs": 204.42,
+        "avgLatencyUs": 428.99,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -2643,7 +2643,7 @@
         "solutionBytes": 119,
         "byteCost": 64728000,
         "totalMempoolCost": 64968018,
-        "avgLatencyUs": 150.43,
+        "avgLatencyUs": 380.16,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -2656,12 +2656,12 @@
         "outputTreeHash": "0d021f45d9257b06b6cf3f9859cd804c3bac262472b8a87d2460b0ba14efdc6c"
       },
       "blue": {
-        "execCost": 214474,
-        "curriedBytes": 5074,
+        "execCost": 236904,
+        "curriedBytes": 4933,
         "solutionBytes": 119,
-        "byteCost": 62316000,
-        "totalMempoolCost": 62530474,
-        "avgLatencyUs": 188.73,
+        "byteCost": 60624000,
+        "totalMempoolCost": 60860904,
+        "avgLatencyUs": 169.51,
         "conditionCount": 6,
         "opcodes": [
           51,
@@ -2671,12 +2671,12 @@
           83,
           87
         ],
-        "outputTreeHash": "97813b3dae41531e075c5b9e8aa6d46529130643f70ce32ca38997c5371eb9e3"
+        "outputTreeHash": "aefa2f8b109fe398f324c6967715656a6c7b747fdce69ff9c6a203f5098940ab"
       },
-      "blueVsOpusExecPct": -13.49,
-      "blueVsRueExecPct": -10.64,
-      "blueVsOpusMempoolPct": -22.34,
-      "blueVsRueMempoolPct": -3.75
+      "blueVsOpusExecPct": -4.44,
+      "blueVsRueExecPct": -1.3,
+      "blueVsOpusMempoolPct": -24.41,
+      "blueVsRueMempoolPct": -6.32
     },
     {
       "id": "shrincs_member_stateful",
@@ -2693,7 +2693,7 @@
         "solutionBytes": 620,
         "byteCost": 66360000,
         "totalMempoolCost": 70728296,
-        "avgLatencyUs": 2036.83,
+        "avgLatencyUs": 3094.94,
         "conditionCount": 1,
         "opcodes": [
           70
@@ -2706,7 +2706,7 @@
         "solutionBytes": 620,
         "byteCost": 54540000,
         "totalMempoolCost": 58242732,
-        "avgLatencyUs": 1373.22,
+        "avgLatencyUs": 3210.27,
         "conditionCount": 1,
         "opcodes": [
           70
@@ -2719,7 +2719,7 @@
         "solutionBytes": 620,
         "byteCost": 54156000,
         "totalMempoolCost": 57917940,
-        "avgLatencyUs": 1431.17,
+        "avgLatencyUs": 1904.29,
         "conditionCount": 1,
         "opcodes": [
           70
@@ -2746,7 +2746,7 @@
         "solutionBytes": 5849,
         "byteCost": 129108000,
         "totalMempoolCost": 158950304,
-        "avgLatencyUs": 11243.36,
+        "avgLatencyUs": 21100.46,
         "conditionCount": 1,
         "opcodes": [
           70
@@ -2759,7 +2759,7 @@
         "solutionBytes": 5849,
         "byteCost": 117288000,
         "totalMempoolCost": 142422480,
-        "avgLatencyUs": 9421.18,
+        "avgLatencyUs": 15931.08,
         "conditionCount": 1,
         "opcodes": [
           70
@@ -2772,7 +2772,7 @@
         "solutionBytes": 5849,
         "byteCost": 116904000,
         "totalMempoolCost": 142581836,
-        "avgLatencyUs": 9843.7,
+        "avgLatencyUs": 13001.0,
         "conditionCount": 1,
         "opcodes": [
           70

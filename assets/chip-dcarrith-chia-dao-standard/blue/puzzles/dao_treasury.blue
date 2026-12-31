@@ -11,12 +11,10 @@ inline const ACTION_EXECUTE: Int = 1;
 inline const ACTION_MODULE: Int = 2;
 inline const ACTION_BOOTSTRAP: Int = 3;
 inline const ACTION_REJECT: Int = 4;
-
 inline const STATE_QUEUED: Int = 1;
 inline const SUPPLY_SLACK_BLOCKS: Int = 64;
 inline const RETENTION_FACTOR: Int = 3;
 inline const LOG_BUCKETS: Int = 32;
-
 inline const REQ_VAULT: Int = 1;
 inline const REQ_SUPPLY: Int = 2;
 inline const PERM_VAULT: Int = 1;
@@ -125,13 +123,17 @@ fn self_inner_ph(
     );
 }
 
-fn snapshot_walk(log: List<SupplyBucket>, b: Int, wlo: Int, acc: Int) -> Int
+fn snapshot_walk(
+    log: List<SupplyBucket>,
+    b: Int,
+    wlo: Int,
+    acc: Int,
+) -> Int
   fails { SupplySnapshotUnavailable } {
     if log is nil {
         assert !(0 > acc), SupplySnapshotUnavailable;
         return acc;
     }
-
     let entry = log.first;
     if entry.bucket > b {
         return snapshot_walk(log.rest, b, wlo, acc);
@@ -168,14 +170,12 @@ fn log_update(
   needs { Time.Assert }
   fails { BadSupplyUpdate } {
     assert !(log is nil), BadSupplyUpdate;
-    let g = 1 + (max_lock / LOG_BUCKETS);
+    let g = 1 + max_lock / LOG_BUCKETS;
     let last = log.first;
     let k = max2(now_h / g, last.bucket);
     let new_supply = last.supply + delta;
-    let cutoff = ((now_h - (retention + SUPPLY_SLACK_BLOCKS)) / g) - 1;
-
+    let cutoff = (now_h - (retention + SUPPLY_SLACK_BLOCKS)) / g - 1;
     assert !(0 > new_supply), BadSupplyUpdate;
-
     let next_log: List<SupplyBucket> = if k == last.bucket {
         [
             SupplyBucket { bucket: k, supply: new_supply, peak: max2(last.peak, new_supply) },
@@ -187,7 +187,6 @@ fn log_update(
             ...prune_log(log, cutoff),
         ]
     };
-
     return LogUpdateResult {
         new_log: next_log,
         conds: [
@@ -208,7 +207,14 @@ fn maybe_log_update(
   needs { Time.Assert }
   fails { BadSupplyUpdate } {
     if delta != 0 {
-        return log_update(log, delta, 0 + now_h, max_lock, RETENTION_FACTOR * max_lock, tail_conds);
+        return log_update(
+            log,
+            delta,
+            0 + now_h,
+            max_lock,
+            RETENTION_FACTOR * max_lock,
+            tail_conds,
+        );
     }
     return LogUpdateResult { new_log: log, conds: tail_conds };
 }
@@ -219,16 +225,12 @@ fn valid_quorum_bps(quorum_bps: Int) -> Bool {
 
 fn allowed_send(c: SendMessage) -> Bool {
     let mode_any: Any = c.mode;
-    let valid_mode = !(mode_any is (Any, Any))
-        && (
-            ((mode_any as Bytes) == (MSG_PUZZLE_TO_PUZZLE as Bytes))
-                | ((mode_any as Bytes) == (MSG_PUZZLE_TO_COIN as Bytes))
-        );
-    if !valid_mode || (c.receiver is nil) {
+    let valid_mode = !(mode_any is (Any, Any)) && mode_any as Bytes == MSG_PUZZLE_TO_PUZZLE as Bytes | mode_any as Bytes == MSG_PUZZLE_TO_COIN as Bytes;
+    if !valid_mode || c.receiver is nil {
         return false;
     }
     let recv_any: Any = c.receiver.first;
-    return (c.receiver.rest is nil) && !(recv_any is (Any, Any)) && ((recv_any as Bytes).length == 32);
+    return c.receiver.rest is nil && !(recv_any is (Any, Any)) && (recv_any as Bytes).length == 32;
 }
 
 fn filter_payload(conds: List<Condition>) -> List<Condition>
@@ -245,14 +247,14 @@ fn filter_payload(conds: List<Condition>) -> List<Condition>
     let op_any = c_pair.first;
     assert !(op_any is (Any, Any)), ForbiddenPayloadCondition;
     let op_bytes = op_any as Bytes;
-    if op_bytes == (REMARK as Bytes) {
+    if op_bytes == REMARK as Bytes {
         return [c, ...filter_payload(conds.rest)];
     }
-    if op_bytes == (SEND_MESSAGE as Bytes) {
+    if op_bytes == SEND_MESSAGE as Bytes {
         assert allowed_send(c as SendMessage), SupplyMessagesMustUseSupplyOps;
         return [c, ...filter_payload(conds.rest)];
     }
-    assert (0 + (op_any as Int)) != CREATE_COIN, CreateCoinForbiddenInPayload;
+    assert 0 + op_any as Int != CREATE_COIN, CreateCoinForbiddenInPayload;
     fail ForbiddenPayloadCondition;
 }
 
@@ -260,7 +262,7 @@ fn supply_message(gov_tail_hash: Bytes32, inner_ph: Bytes32, amount: Int) -> Con
   needs { Msg.Send } {
     return SendMessage {
         mode: MSG_SUPPLY_MODE,
-        message: sha256("chia-dao-v1-supply" + (amount as Bytes)),
+        message: sha256("chia-dao-v1-supply" + amount as Bytes),
         receiver: [cat_puzzle_hash(gov_tail_hash, inner_ph)],
     };
 }
@@ -278,9 +280,7 @@ fn supply_messages(
         return SupplyFoldResult { delta, conds };
     }
     let op = ops.first;
-    let valid = ((op.cat_inner_ph as Bytes).length == 32)
-        & (op.amount != 0)
-        & ((op.amount > 0) | (op.cat_inner_ph == vault_ph));
+    let valid = (op.cat_inner_ph as Bytes).length == 32 & op.amount != 0 & (op.amount > 0 | op.cat_inner_ph == vault_ph);
     assert valid, BadSupplyOp;
     return supply_messages(
         gov_tail_hash,
@@ -318,16 +318,26 @@ fn run_payload(
         0,
         filter_payload(payload.conditions),
     );
-    let upd = maybe_log_update(log, sup.delta, now_h, params.max_lock_blocks, sup.conds);
-
+    let upd = maybe_log_update(
+        log,
+        sup.delta,
+        now_h,
+        params.max_lock_blocks,
+        sup.conds,
+    );
     let next_inner_ph = if !(payload.new_inner_ph is nil) {
         assert payload.supply_ops is nil, ExclusiveUpgradeAndSupply;
         assert (payload.new_inner_ph as Bytes).length == 32, BadNewInnerPh;
         payload.new_inner_ph
     } else {
-        self_inner_ph(mod_hash, params_hash, modules, quorum_bps, upd.new_log)
+        self_inner_ph(
+            mod_hash,
+            params_hash,
+            modules,
+            quorum_bps,
+            upd.new_log,
+        )
     };
-
     return [
         AssertMyAmount { amount: 1 },
         CreateCoin {
@@ -380,12 +390,10 @@ fn relative_quorum(
   needs { Time.Assert }
   fails { SupplySnapshotUnavailable } {
     let s_eff = max2(voting_start, voting_end - max_lock_blocks);
-    let snapshot = supply_at(supply_log, s_eff, 1 + (max_lock_blocks / LOG_BUCKETS));
+    let snapshot = supply_at(supply_log, s_eff, 1 + max_lock_blocks / LOG_BUCKETS);
     return QuorumVerdict {
-        met: !((quorum_bps * snapshot) > (turnout * BPS_DENOMINATOR)),
-        retention_condition: AssertBeforeHeightAbsolute {
-            height: s_eff + (RETENTION_FACTOR * max_lock_blocks),
-        },
+        met: !(quorum_bps * snapshot > turnout * BPS_DENOMINATOR),
+        retention_condition: AssertBeforeHeightAbsolute { height: s_eff + RETENTION_FACTOR * max_lock_blocks },
     };
 }
 
@@ -398,7 +406,13 @@ fn governance_execute(
     supply_log: List<SupplyBucket>,
     args: ExecuteArgs,
 ) -> List<Condition>
-  needs { Coin.AssertAmount, Ledger.CreateCoin, Msg.Receive, Msg.Send, Time.Assert }
+  needs {
+    Coin.AssertAmount,
+    Ledger.CreateCoin,
+    Msg.Receive,
+    Msg.Send,
+    Time.Assert
+  }
   fails {
     ForbiddenPayloadCondition,
     SupplyMessagesMustUseSupplyOps,
@@ -433,7 +447,6 @@ fn governance_execute(
         args.payload,
         args.now_h,
     );
-
     let rest_conds: List<Condition> = if quorum_bps != 0 {
         let verdict = relative_quorum(
             params.max_lock_blocks,
@@ -448,7 +461,6 @@ fn governance_execute(
     } else {
         body
     };
-
     return [
         ReceiveMessage { mode: MSG_PUZZLE_TO_PUZZLE, message: exec_hash, sender: [prop_ph] },
         ...rest_conds,
@@ -476,7 +488,6 @@ fn governance_reject(
         args.yes + args.no + args.abstain,
     );
     assert !verdict.met, RelativeQuorumMet;
-
     let prop_ph = queued_proposal_ph(
         params.proposal_mod_hash,
         params_hash,
@@ -489,7 +500,6 @@ fn governance_reject(
         args.no,
         args.abstain,
     );
-
     return [
         AssertMyAmount { amount: 1 },
         verdict.retention_condition,
@@ -499,7 +509,13 @@ fn governance_reject(
             receiver: [prop_ph, params.proposal_bond],
         },
         CreateCoin {
-            puzzle_hash: self_inner_ph(mod_hash, params_hash, modules, quorum_bps, supply_log),
+            puzzle_hash: self_inner_ph(
+                mod_hash,
+                params_hash,
+                modules,
+                quorum_bps,
+                supply_log,
+            ),
             amount: 1,
             memos: Memos { value: [params.treasury_id] },
         },
@@ -530,20 +546,22 @@ fn relay(
     let req = requests.first;
     if req.kind == REQ_VAULT {
         assert (perms & PERM_VAULT) != 0, LacksVaultPermission;
-        assert ((req.target_ph as Bytes).length == 32) && (req.value is Bytes), BadModuleRequest;
+        assert (req.target_ph as Bytes).length == 32 && req.value is Bytes, BadModuleRequest;
         let delegated_ph = req.value as Bytes32;
         assert (delegated_ph as Bytes).length == 32, BadModuleRequest;
-        let msg = SendMessage {
-            mode: MSG_PUZZLE_TO_PUZZLE,
-            message: delegated_ph,
-            receiver: [req.target_ph],
-        };
-        return relay(gov_tail_hash, perms, requests.rest, delta, [msg, ...conds]);
+        let msg = SendMessage { mode: MSG_PUZZLE_TO_PUZZLE, message: delegated_ph, receiver: [req.target_ph] };
+        return relay(
+            gov_tail_hash,
+            perms,
+            requests.rest,
+            delta,
+            [msg, ...conds],
+        );
     }
     if req.kind == REQ_SUPPLY {
         assert (perms & PERM_SUPPLY) != 0, LacksSupplyPermission;
         let amount = req.value as Int;
-        assert ((req.target_ph as Bytes).length == 32) & (amount != 0), BadModuleRequest;
+        assert (req.target_ph as Bytes).length == 32 & amount != 0, BadModuleRequest;
         return relay(
             gov_tail_hash,
             perms,
@@ -564,7 +582,13 @@ fn module_relay(
     supply_log: List<SupplyBucket>,
     args: ModuleRelayArgs,
 ) -> List<Condition>
-  needs { Coin.AssertAmount, Msg.Receive, Msg.Send, Ledger.CreateCoin, Time.Assert }
+  needs {
+    Coin.AssertAmount,
+    Msg.Receive,
+    Msg.Send,
+    Ledger.CreateCoin,
+    Time.Assert
+  }
   fails {
     BadModuleRequest,
     UnknownTreasuryModule,
@@ -574,7 +598,13 @@ fn module_relay(
   } {
     assert !(args.requests is nil), BadModuleRequest;
     let perms = module_perms(modules, args.module_id);
-    let rel = relay(params.gov_tail_hash, perms, args.requests, 0, nil);
+    let rel = relay(
+        params.gov_tail_hash,
+        perms,
+        args.requests,
+        0,
+        nil,
+    );
     let upd = maybe_log_update(
         supply_log,
         rel.delta,
@@ -582,7 +612,6 @@ fn module_relay(
         params.max_lock_blocks,
         rel.conds,
     );
-
     return [
         AssertMyAmount { amount: 1 },
         ReceiveMessage {
@@ -620,8 +649,7 @@ export fn dao_treasury(
     Time.Assert,
     Msg.Receive,
     Msg.Send,
-    Ledger.CreateCoin,
-    Ledger.Remark
+    Ledger.CreateCoin
   }
   fails {
     SupplySnapshotUnavailable,
@@ -686,7 +714,6 @@ export fn dao_treasury(
         }
         fail UnknownTreasuryAction;
     }
-
     if action == ACTION_BOOTSTRAP {
         let b_args = args as BootstrapArgs;
         let genesis_hash = head as Bytes32;
@@ -704,6 +731,5 @@ export fn dao_treasury(
         }
         fail BootstrapUnavailable;
     }
-
     fail AwaitingGenesis;
 }

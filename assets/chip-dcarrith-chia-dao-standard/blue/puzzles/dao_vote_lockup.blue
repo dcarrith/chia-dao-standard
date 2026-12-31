@@ -64,16 +64,9 @@ export fn dao_vote_lockup(
             args as VoteArgs,
         );
     }
-
     if action == ACTION_EXIT {
         let exit_args = args as ExitLockupArgs;
-        return exit_lockup(
-            owner_pubkey,
-            active_votes,
-            exit_args.delegated_puzzle,
-            exit_args.delegated_solution,
-        );
+        return exit_lockup(owner_pubkey, active_votes, exit_args.delegated_puzzle, exit_args.delegated_solution);
     }
-
     fail UnknownLockupAction;
 }

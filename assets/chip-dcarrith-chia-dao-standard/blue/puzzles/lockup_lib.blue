@@ -64,30 +64,14 @@ export fn lockup_vote(
         ActiveVote { proposal_id: args.proposal_id, voting_end: args.voting_end },
         ...prune(active_votes, args.prune_height),
     ];
-    let new_inner_ph = lockup_inner_puzzle_hash(
-        mod_hash,
-        max_lock_blocks,
-        owner_pubkey,
-        tree_hash(new_votes),
-    );
+    let new_inner_ph = lockup_inner_puzzle_hash(mod_hash, max_lock_blocks, owner_pubkey, tree_hash(new_votes));
     let min_height = max2(args.prune_height, args.voting_end - max_lock_blocks);
-
-    let valid = ((args.proposal_id as Bytes).length == 32)
-            & ((args.proposal_inner_ph as Bytes).length == 32)
-            & ((args.choice == 0) | (args.choice == 1) | (args.choice == 2))
-            & is_canonical_int(args.voting_end)
-            & is_canonical_int(args.prune_height)
-            & (args.voting_end > 0)
-            & !(0 > args.prune_height)
-            & (args.my_amount > 0)
-        && !has_voted(args.proposal_id, active_votes);
-
+    let valid = (args.proposal_id as Bytes).length == 32 & (args.proposal_inner_ph as Bytes).length == 32 & (args.choice == 0 | args.choice == 1 | args.choice == 2) & is_canonical_int(args.voting_end) & is_canonical_int(args.prune_height) & args.voting_end > 0 & !(0 > args.prune_height) & args.my_amount > 0 && !has_voted(args.proposal_id, active_votes);
     assert valid, InvalidVote;
-
     return [
         AggSigMe {
             public_key: owner_pubkey,
-            message: sha256("chia-dao-v1-vote" + vote_msg + (args.prune_height as Bytes)),
+            message: sha256("chia-dao-v1-vote" + vote_msg + args.prune_height as Bytes),
         },
         AssertMyAmount { amount: args.my_amount },
         AssertHeightAbsolute { height: min_height },
